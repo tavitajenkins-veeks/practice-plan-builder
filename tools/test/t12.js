@@ -1,0 +1,10 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:850},deviceScaleFactor:1});const e=[];p.on('pageerror',x=>e.push(x.message));
+await p.exposeFunction('__dump',(b64)=>require('fs').writeFileSync('brand.pdf',Buffer.from(b64,'base64')));
+await p.goto('file://'+__dirname+'/live-test.html');await p.waitForTimeout(1500);
+await p.screenshot({path:'brand-empty.png'});
+await p.click('.plan-actions >> text=Auto-fill'); await p.waitForTimeout(200); await p.evaluate(()=>scrollTo(0,0)); await p.screenshot({path:'brand-plan.png'});
+await p.click('#pdfBtn'); await p.waitForTimeout(7000);
+await p.evaluate(async()=>{const buf=new Uint8Array(await window.__blob.arrayBuffer()); let s='';for(const x of buf)s+=String.fromCharCode(x); await __dump(btoa(s));});
+const m=await b.newPage({viewport:{width:390,height:780}}); await m.goto('file://'+__dirname+'/live-test.html'); await m.waitForTimeout(1500); await m.screenshot({path:'brand-mobile.png'});
+console.log('errors',e); await b.close();})();
