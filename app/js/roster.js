@@ -23,9 +23,9 @@ function renderRoster() {
   $('view-roster').innerHTML = '<div class="page wide"><section class="card">' +
     '<div class="card-h"><h2>Roster <span class="tag">' + act.length + ' active</span></h2>' +
     (all.length > act.length ? '<label class="check small"><input type="checkbox" ' + (RO.showInactive ? 'checked' : '') + ' onchange="RO.showInactive=this.checked;renderRoster()"> Show inactive (' + (all.length - act.length) + ')</label>' : '') +
-    '<span class="grow"></span><button onclick="openRosterPrint()">🖨 Print roster</button><button class="primary" onclick="openPlayer()">+ Add player</button></div>' +
+    '<span class="grow"></span><button onclick="openRosterImport()">⬆ Import roster</button><button onclick="openRosterPrint()">🖨 Print roster</button><button class="primary" onclick="openPlayer()">+ Add player</button></div>' +
     (list.length ? '<div class="tscroll"><table class="grid roster"><thead><tr><th class="num">#</th><th>Player</th><th>Positions</th><th class="c">B/T</th><th class="hide-sm">Age / grade</th><th class="hide-sm">Parent / guardian</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-      : '<div class="empty"><b>No players yet</b><br>Add your players to set game lineups and print a team roster.<br><button class="primary" onclick="openPlayer()" style="margin-top:10px">+ Add your first player</button></div>') +
+      : '<div class="empty"><b>No players yet</b><br>Add your players to set game lineups and print a team roster.<div class="empty-acts"><button class="primary" onclick="openPlayer()">+ Add players one at a time</button><button onclick="openRosterImport()">⬆ Upload a roster file</button></div><div class="hint">Upload Excel (.xlsx) or CSV, or paste cells from a spreadsheet.</div></div>') +
     '</section></div>';
 }
 
