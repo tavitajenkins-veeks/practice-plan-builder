@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a56a8">
+<title>Practice Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:ital,wght@0,600;0,800;1,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="hrow">
+    <img class="badge" id="teamLogo" alt="">
+    <div class="hname">
+      <h1 class="disp" id="teamTitle">Practice Planner</h1>
+      <div class="sub" id="teamSub"></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="sync" id="sync"></div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button data-v="practice" role="tab">Practice</button>
+    <button data-v="roster" role="tab">Roster</button>
+    <button data-v="games" role="tab">Games</button>
+    <button data-v="team" role="tab">Team</button>
+  </nav>
+</header>
+
+<!-- ============ Practice ============ -->
+<div class="view" id="view-practice">
+  <div class="std" id="standard" style="display:none"></div>
+  <main class="practice">
+    <section class="panel" id="library">
+      <div class="panel-h">
+        <h2>Drill Library <span class="tag" id="libCount">0</span></h2>
+        <button onclick="openDrillEditor()">+ New drill</button>
+        <button class="accent" onclick="openImport()">🔗 From a link</button>
+      </div>
+      <div class="filters">
+        <input id="q" type="search" placeholder="Search drills…" oninput="renderLibrary()">
+        <select id="fPhase" onchange="renderAreaFilter();renderLibrary()"></select>
+        <select id="fArea" onchange="renderLibrary()"></select>
+      </div>
+      <div class="lib-list" id="libList"></div>
+    </section>
+
+    <section class="panel" id="planPanel">
+      <div class="panel-h">
+        <h2>Practice Plan</h2>
+        <button onclick="newPlan()">New</button>
+        <button onclick="openPlans()">Saved plans</button>
+        <button id="pSave" onclick="savePlan()">💾 Save</button>
+      </div>
+      <div class="meta">
+        <div class="wide"><label for="pTitle">Title</label><input id="pTitle" oninput="setMeta('title',this.value)"></div>
+        <div><label for="pDate">Date</label><input id="pDate" type="date" oninput="setMeta('date',this.value)"></div>
+        <div><label for="pStart">Start time</label><input id="pStart" type="time" oninput="setMeta('start',this.value)"></div>
+        <div class="wide"><label for="pLoc">Location</label><input id="pLoc" placeholder="Field / facility" oninput="setMeta('location',this.value)"></div>
+        <div><label for="pTarget">Length (min)</label><input id="pTarget" type="number" min="10" step="5" oninput="setMeta('target',+this.value)"></div>
+        <div><label for="pCoaches">Coaches</label><input id="pCoaches" placeholder="Names" oninput="setMeta('coaches',this.value)"></div>
+        <div class="full"><label for="pFocus">Focus / notes for the day</label><input id="pFocus" placeholder="e.g. Glove-side ground balls, aggressive secondary leads" oninput="setMeta('focus',this.value)"></div>
+      </div>
+      <datalist id="coachList"></datalist>
+      <div class="totals">
+        <span class="tot" id="totText">0 / 60 min</span>
+        <div class="bar" id="bar"><i style="width:0"></i></div>
+        <span class="hint" id="endText"></span>
+      </div>
+      <div class="blocks" id="blocks"></div>
+      <div class="plan-actions">
+        <button onclick="addBreak()">+ Water break</button>
+        <button onclick="addCustom()">+ Custom activity</button>
+        <button onclick="addStations()">+ Station rotation</button>
+        <button onclick="quickTemplate()">⚡ Auto-fill 1-hr practice</button>
+        <span class="grow"></span>
+        <button onclick="printPlan()">🖨 Print</button>
+        <button class="primary" id="pdfBtn" onclick="downloadPdf()">⬇ Export PDF</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="view" id="view-roster"></div>
+<div class="view" id="view-games"></div>
+<div class="view" id="view-team"></div>
+
+<datalist id="levelList"><option value="T-Ball"><option value="6U"><option value="7U"><option value="8U"><option value="9U"><option value="10U"><option value="11U"><option value="12U"><option value="13U"><option value="14U"><option value="High School JV"><option value="High School Varsity"><option value="College"><option value="Adult"></datalist>
+
+<!-- ============ First-run setup ============ -->
+<div class="setup" id="setup" role="dialog" aria-modal="true" aria-label="Set up your team">
+  <div class="wz">
+    <div class="wz-body" id="wzBody"></div>
+    <div class="wz-foot">
+      <button id="wzBack" onclick="wizardBack()">Back</button>
+      <span class="grow"></span>
+      <button id="wzSkip" class="ghost" onclick="wizardNext(true)">Skip</button>
+      <button id="wzNext" class="primary" onclick="wizardNext()">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Dialogs ============ -->
+<div class="modal-bg" id="drillModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
+  <h3 id="dmTitle">New drill</h3>
+  <div class="mb">
+    <div class="two">
+      <div><label for="dPhase">Phase</label><select id="dPhase" onchange="phaseChanged()"></select>
+        <input id="dPhaseNew" placeholder="New phase name" style="display:none;margin-top:6px"></div>
+      <div><label for="dAreaSel">Area of Focus</label><select id="dAreaSel" onchange="areaChanged()"></select>
+        <input id="dArea" placeholder="New area name, e.g. Bunting" style="display:none;margin-top:6px"></div>
+    </div>
+    <div><label for="dName">Drill / activity</label><input id="dName"></div>
+    <div><label for="dDetails">Details &amp; instructions</label><textarea id="dDetails" rows="5" placeholder="Setup and equipment, how it runs, and 1–3 coaching points"></textarea></div>
+    <div><label for="dLink">Video or web link (optional)</label>
+      <div class="row"><input id="dLink" type="url" placeholder="https://…"><button id="dFill" onclick="fillFromLink()" title="Have Claude write the details">✨ Write details</button></div>
+    </div>
+  </div>
+  <div class="mf">
+    <button class="left danger-ghost" id="dDelete" onclick="deleteDrill()">Delete drill</button>
+    <button class="ghost" id="dReset" onclick="resetDrill()">Reset to original</button>
+    <button onclick="closeModal('drillModal')">Cancel</button>
+    <button class="primary" id="dSave" onclick="saveDrill()">Save</button>
+  </div>
+</div></div>
+
+<div class="modal-bg" id="importModal"><div class="modal wide" role="dialog" aria-modal="true" aria-label="Add drills from links">
+  <h3>Add drills from links</h3>
+  <div class="mb">
+    <div><label for="iLinks">Links — one per line (YouTube, Instagram, TikTok, coaching websites…)</label>
+      <textarea id="iLinks" rows="3" placeholder="https://youtu.be/…"></textarea></div>
+    <div><label for="iHint">What does the video or page show?</label>
+      <input id="iHint" placeholder="e.g. Kneeling one-hand fielding, then stand and throw to first"></div>
+    <div class="hint" id="iAiNote"></div>
+    <div class="row"><button class="accent" id="iGo" onclick="runImport()">✨ Write the drills</button><span class="hint" id="iStatus"></span></div>
+    <div id="drafts" style="display:grid;gap:10px"></div>
+  </div>
+  <div class="mf">
+    <button onclick="closeModal('importModal')">Close</button>
+    <button class="primary" id="iSaveAll" onclick="saveAllDrafts()" disabled>Save all</button>
+  </div>
+</div></div>
+
+<div class="modal-bg" id="plansModal"><div class="modal" role="dialog" aria-modal="true" aria-label="Saved plans">
+  <h3>Saved plans</h3>
+  <div class="mb"><div class="plan-list" id="planList"></div></div>
+  <div class="mf"><button onclick="closeModal('plansModal')">Close</button></div>
+</div></div>
+
+<div class="modal-bg" id="playerModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="plTitle">
+  <h3 id="plTitle">Add player</h3>
+  <div class="mb">
+    <div class="fgrid g3">
+      <div><label for="plFirst">First name</label><input id="plFirst" autocomplete="off"></div>
+      <div><label for="plLast">Last name</label><input id="plLast" autocomplete="off"></div>
+      <div><label for="plNum">Jersey #</label><input id="plNum" inputmode="numeric" maxlength="3"></div>
+    </div>
+    <div><label>Positions <span class="hint">— tap in order of preference</span></label><div class="poschips" id="plPos"></div></div>
+    <div class="fgrid g3">
+      <div><label for="plBats">Bats</label><select id="plBats"><option value="R">Right</option><option value="L">Left</option><option value="S">Switch</option></select></div>
+      <div><label for="plThrows">Throws</label><select id="plThrows"><option value="R">Right</option><option value="L">Left</option></select></div>
+      <div><label for="plGrade">Age / grade</label><input id="plGrade" placeholder="e.g. 10 / 4th"></div>
+    </div>
+    <div class="fgrid g3">
+      <div><label for="plGuardian">Parent / guardian</label><input id="plGuardian"></div>
+      <div><label for="plPhone">Phone</label><input id="plPhone" inputmode="tel"></div>
+      <div><label for="plEmail">Email</label><input id="plEmail" inputmode="email"></div>
+    </div>
+    <div><label for="plNotes">Notes</label><input id="plNotes" placeholder="Allergies, reminders, anything coaches should know"></div>
+    <label class="check"><input type="checkbox" id="plActive"> Active on the roster</label>
+  </div>
+  <div class="mf">
+    <button class="left danger-ghost" id="plDelete" onclick="deletePlayer()">Remove player</button>
+    <button onclick="closeModal('playerModal')">Cancel</button>
+    <button id="plAnother" onclick="savePlayer(true)">Save &amp; add another</button>
+    <button class="primary" id="plSave" onclick="savePlayer(false)">Save</button>
+  </div>
+</div></div>
+
+<div class="modal-bg" id="rosterPrintModal"><div class="modal" role="dialog" aria-modal="true" aria-label="Print roster">
+  <h3>Print roster</h3>
+  <div class="mb">
+    <label class="check"><input type="checkbox" id="rpContacts" checked> Include parent / guardian contact info</label>
+    <label class="check"><input type="checkbox" id="rpCoaches" checked> Include coaches</label>
+    <div class="hint">Leave contact info off for copies you post or hand to other teams.</div>
+  </div>
+  <div class="mf">
+    <button onclick="closeModal('rosterPrintModal')">Cancel</button>
+    <button onclick="closeModal('rosterPrintModal');Doc.print(rosterDoc())">🖨 Print</button>
+    <button class="primary" id="rpPdf" onclick="Doc.pdf(rosterDoc(),this)">⬇ Export PDF</button>
+  </div>
+</div></div>
+
+<div class="modal-bg" id="drillImportModal"><div class="modal wide" role="dialog" aria-modal="true" aria-label="Import drills">
+  <h3>Import drills</h3>
+  <div class="mb">
+    <div class="hint">In Google Sheets or Excel, select your drill rows <b>including the header row</b> (Phase, Area of Focus, Drill, Details, Link), copy, and paste below. Or choose a CSV file.</div>
+    <textarea id="dimText" rows="6" placeholder="Paste spreadsheet cells here" oninput="parseDrillImport()"></textarea>
+    <div><label class="btn">Choose CSV file<input type="file" accept=".csv,.tsv,.txt,text/csv" hidden onchange="dimFile(this)"></label></div>
+    <div id="dimPreview"></div>
+  </div>
+  <div class="mf">
+    <button onclick="closeModal('drillImportModal')">Cancel</button>
+    <button class="primary" id="dimGo" onclick="runDrillImport()" disabled>Import</button>
+  </div>
+</div></div>
+
+<div class="modal-bg" id="previewModal"><div class="modal xwide" role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+  <h3 id="pvTitle">Preview</h3>
+  <div class="mb"><div class="hint" id="pvNote"></div><div class="pv-scroll"><div id="pvBody" class="pv-page"></div></div></div>
+  <div class="mf"><button class="primary" onclick="closeModal('previewModal')">Close</button></div>
+</div></div>
+
+<div class="modal-bg" id="confirmModal"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-describedby="cfMsg">
+  <div class="mb"><p id="cfMsg" style="margin:0"></p></div>
+  <div class="mf"><button id="cfCancel">Cancel</button><button id="cfOk" class="primary">OK</button></div>
+</div></div>
+
+<div class="loading on" id="loading"><span class="spin"></span> Loading your team…</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="printArea"></div>
+
+<script src="vendor/html2pdf.bundle.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/starter-drills.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/team.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/roster.js"></script>
+<script src="js/games.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

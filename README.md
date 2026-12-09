@@ -1,5 +1,40 @@
 # Practice Plan Builder
 
+This repository holds two versions of the app:
+
+| Folder | What it is |
+|---|---|
+| **`app/`** | **The standalone team app** (the one heading to the app stores). Any coach sets up their own team: name, logo, colors, coaches and team rules. It has a built-in drill library, a practice planner, a roster, and game lineups with printable cards. No Google Sheet needed. |
+| root files (`Code.gs`, `Index.html`, `live*.{js,html}`) | The original East Boise version, which uses a Google Sheet as its drill database. Details below. |
+
+## The standalone app (`app/`)
+
+Plain HTML, CSS and JavaScript with no build step. Open `app/index.html` in a browser to run it.
+
+**What it does**
+- **First-run setup:** team name, age group, season, home field, logo upload (team colors are suggested from the logo), coaches, and up to 5 team rules.
+- **Practice:** a starter library of 43 drills (edit or hide any of them, or add your own), plus import from a spreadsheet by pasting or from a CSV. Build plans with blocks, station rotations and timing, save and reuse them, and export them as a PDF.
+- **Roster:** players with jersey number, positions in order of preference, bats/throws, age/grade, guardian contact and notes. Players can be marked active or inactive, and the roster prints with or without contact info.
+- **Games:** opponent, date, home/away, number of innings, and 3 or 4 outfielders. You choose who's playing and set the batting order and every inning's positions.
+  - **⚡ Auto-fill** keeps any spots you set, rotates the bench fairly and uses each player's preferred positions. It also caps pitching at 3 innings.
+  - A check row flags open or doubled positions, and warnings point out uneven bench time.
+  - A field diagram shows each inning.
+  - Exports: a **lineup card** PDF (landscape, every inning) and **umpire exchange cards** (2 per page).
+- **Team tab:** edit everything from setup, import or export drills, download or restore a backup, or erase everything.
+
+**Where data is saved** (`app/js/store.js`)
+- Inside claude.ai, each coach's data is kept in their own private store on the published page.
+- Anywhere else, it's kept in the browser's local storage on that device. A phone app build will use the same API and can be moved to a cloud backend later.
+
+**Files**
+`js/util.js` helpers · `js/store.js` storage · `js/starter-drills.js` library · `js/pdf.js` print/PDF · `js/team.js` setup, settings and backup · `js/practice.js` planner · `js/roster.js` · `js/games.js` lineups · `js/app.js` startup and tabs.
+
+**Tests:** `tools/test/app/` contains Playwright scripts. `t1`/`t2` run on this device's storage; `t3` runs against a simulated claude.ai store from `mockdb.js`.
+
+---
+
+## Original Google Sheet version
+
 A web app that lives **inside your Google Sheet** (Google Apps Script), so the sheet *is* the drill database:
 
 | You do this… | …and this happens |

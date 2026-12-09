@@ -1,0 +1,459 @@
+/* Practice: drill library + plan builder + saved plans + practice plan PDF. */
+
+/* ---------- drill library (starter drills + the coach's own) ---------- */
+function rebuildDrills() {
+  var out = [], docs = S.drillDocs;
+  if (!S.team || S.team.starter !== false) STARTER_DRILLS.forEach(function (b) {
+    var o = docs[b.id];
+    if (o && o.deleted) return;
+    var d = o ? Object.assign({}, b, o) : Object.assign({}, b);
+    d.builtin = true; d.edited = !!o; d.link = d.link || ''; out.push(d);
+  });
+  Object.keys(docs).map(function (k) { return docs[k]; })
+    .filter(function (d) { return d.id.indexOf('c') === 0 && !d.deleted; })
+    .sort(function (a, b) { return (a.created || 0) - (b.created || 0); })
+    .forEach(function (d) { out.push(Object.assign({ link: '' }, d, { builtin: false })); });
+  S.drills = out;
+}
+function drillById(id) { return S.drills.filter(function (d) { return d.id === id; })[0]; }
+function phases() { var o = []; S.drills.forEach(function (d) { if (d.phase && o.indexOf(d.phase) < 0) o.push(d.phase); }); return o; }
+function areas(phase) { var o = []; S.drills.forEach(function (d) { if ((!phase || d.phase === phase) && d.area && o.indexOf(d.area) < 0) o.push(d.area); }); return o; }
+
+function renderFilters() {
+  var cur = $('fPhase').value;
+  $('fPhase').innerHTML = '<option value="">All phases</option>' + phases().map(function (p) { return '<option' + (p === cur ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
+  renderAreaFilter();
+}
+function renderAreaFilter() {
+  var cur = $('fArea').value, ph = $('fPhase').value;
+  $('fArea').innerHTML = '<option value="">All areas</option>' + areas(ph).map(function (a) { return '<option' + (a === cur ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('');
+}
+function inPlan() { var o = {}; (S.plan ? S.plan.blocks : []).forEach(function (b) { b.items.forEach(function (it) { if (it.drillId) o[it.drillId] = 1; }); }); return o; }
+
+function renderLibrary() {
+  var q = $('q').value.trim().toLowerCase(), ph = $('fPhase').value, ar = $('fArea').value, used = inPlan();
+  var order = {}; S.drills.forEach(function (d) { var k = d.phase + '|' + d.area; if (!(k in order)) order[k] = Object.keys(order).length; });
+  var list = S.drills.filter(function (d) {
+    if (ph && d.phase !== ph) return false;
+    if (ar && d.area !== ar) return false;
+    if (q && (d.name + ' ' + d.details + ' ' + d.area + ' ' + d.phase).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }).map(function (d, i) { return [d, i]; }).sort(function (x, y) { return (order[x[0].phase + '|' + x[0].area] - order[y[0].phase + '|' + y[0].area]) || (x[1] - y[1]); }).map(function (x) { return x[0]; });
+  $('libCount').textContent = S.drills.length;
+  var html = '', last = '';
+  list.forEach(function (d) {
+    var key = d.phase + '|' + d.area, link = safeUrl(d.link);
+    if (key !== last) { html += '<div class="grp"><div class="grp-h"><span class="ph">' + esc(d.phase) + '</span><span>›</span><span>' + esc(d.area || '—') + '</span></div>'; last = key; }
+    html += '<div class="drill">' +
+      '<button class="add-btn" title="Add to plan" onclick="addToPlan(\'' + d.id + '\')">+</button>' +
+      '<div class="info"><div class="nm">' + esc(d.name) + (used[d.id] ? ' <span class="in-plan">✓ in plan</span>' : '') + (!d.builtin ? ' <span class="mine">mine</span>' : '') + '</div>' +
+      '<div class="dt' + (d.details ? '' : ' empty') + '">' + esc(d.details || (link ? 'Video only — no written details yet' : 'No details yet')) + '</div></div>' +
+      '<div class="acts">' + (link ? '<a class="ghost" href="' + esc(link) + '" target="_blank" rel="noopener" title="Watch video">▶</a>' : '') +
+      '<button class="ghost" title="Edit" onclick="openDrillEditor(\'' + d.id + '\')">✎</button>' +
+      '<button class="ghost" title="' + (d.builtin ? 'Hide' : 'Delete') + '" onclick="quickDelete(\'' + d.id + '\')">🗑</button></div></div>';
+  });
+  $('libList').innerHTML = html || '<div class="hint" style="padding:14px">' + (S.drills.length ? 'No drills match.' : 'Your library is empty. Add a drill, or turn the starter library on in the Team tab.') + '</div>';
+}
+function quickDelete(id) {
+  var d = drillById(id); if (!d) return;
+  confirmBox(d.builtin ? 'Hide “' + d.name + '” from your library? You can bring starter drills back from the Team tab.' : 'Delete “' + d.name + '”?', d.builtin ? 'Hide' : 'Delete', true).then(function (ok) { if (ok) removeDrill(d); });
+}
+function removeDrill(d) {
+  var p = d.builtin ? Store.put('drills', { id: d.id, deleted: true }).then(function () { S.drillDocs[d.id] = { id: d.id, deleted: true }; })
+    : Store.remove('drills', d.id).then(function () { delete S.drillDocs[d.id]; });
+  return p.then(function () { rebuildDrills(); renderFilters(); renderLibrary(); toast('“' + d.name + '” ' + (d.builtin ? 'hidden' : 'deleted')); })
+    .catch(function (e) { toast(e.message, true); });
+}
+
+/* ---------- plan ---------- */
+function coachNames() { return ((S.team && S.team.coaches) || []).map(function (c) { return c.name; }).filter(Boolean); }
+function blankPlan() {
+  return { id: null, title: 'Practice', date: todayIso(), start: '17:30', target: 60, location: (S.team && S.team.homeField) || '', coaches: coachNames().join(', '), focus: '', blocks: [] };
+}
+var persistDraft = debounce(function () { Store.setDoc('draft', S.plan).catch(function () {}); }, 900);
+function persist() { persistDraft(); }
+
+function blockMinutes(b) { return b.kind === 'stations' ? (+b.minutes || 0) * Math.max(1, +b.rotations || 1) : (+b.minutes || 0); }
+function totalMinutes() { return S.plan.blocks.reduce(function (s, b) { return s + blockMinutes(b); }, 0); }
+function fmtTime(start, add) {
+  if (!start) return '';
+  var p = start.split(':'), m = (+p[0]) * 60 + (+p[1]) + add;
+  var h = Math.floor(m / 60) % 24, mm = m % 60;
+  return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h >= 12 ? 'PM' : 'AM');
+}
+function defaultMinutes(d) { var a = (d.area || '').toLowerCase(), p = (d.phase || '').toLowerCase(); if (/stretch|movement/.test(a)) return 2; if (/warm/.test(p)) return 8; return 10; }
+function itemFrom(d) { return { id: uid(), drillId: d.id, fromLib: true, name: d.name, phase: d.phase, area: d.area, details: d.details, link: d.link, coach: '', notes: '' }; }
+// Keep plan items in step with library edits
+function refreshPlanFromLibrary() {
+  if (!S.plan) return;
+  S.plan.blocks.forEach(function (b) { b.items.forEach(function (it) {
+    var d = it.fromLib && it.drillId && drillById(it.drillId);
+    if (d) { it.name = d.name; it.details = d.details; it.link = d.link; it.phase = d.phase; it.area = d.area; }
+  }); });
+}
+
+function addToPlan(id) {
+  var d = drillById(id); if (!d) return;
+  var sel = findBlock(S.selBlock);
+  if (sel && sel.kind === 'stations') {
+    sel.items.push(itemFrom(d));
+    if (sel.items.length > (+sel.rotations || 0)) sel.rotations = sel.items.length;
+    toast('Added “' + d.name + '” as a station');
+  } else {
+    S.plan.blocks.push({ id: uid(), kind: 'single', label: '', minutes: defaultMinutes(d), rotations: 1, items: [itemFrom(d)] });
+    toast('Added “' + d.name + '”');
+  }
+  changed();
+}
+function addBreak() { S.plan.blocks.push({ id: uid(), kind: 'break', label: 'Water break', minutes: 3, rotations: 1, items: [] }); changed(); }
+function addCustom() { S.plan.blocks.push({ id: uid(), kind: 'single', label: '', minutes: 5, rotations: 1, items: [{ id: uid(), fromLib: false, name: 'Team huddle', phase: '', area: '', details: '', link: '', coach: '', notes: '' }] }); changed(); }
+function addStations() {
+  var b = { id: uid(), kind: 'stations', label: 'Skill Stations', minutes: 12, rotations: 3, items: [] };
+  S.plan.blocks.push(b); S.selBlock = b.id; changed();
+  toast('Station rotation added — now tap + on drills to fill the stations');
+}
+function quickTemplate() {
+  (S.plan.blocks.length ? confirmBox('Replace the current plan with an auto-filled 1-hour practice?', 'Replace') : Promise.resolve(true)).then(function (ok) {
+    if (!ok) return;
+    var D = S.drills, pick = function (fn, n) { return D.filter(fn).sort(function () { return Math.random() - 0.5; }).slice(0, n); };
+    var stretch = D.filter(function (d) { return /stretch|movement/i.test(d.area); }).slice(0, 4);
+    var throwing = pick(function (d) { return /throw/i.test(d.area); }, 1);
+    var game = pick(function (d) { return /agility|fun|compet/i.test(d.area); }, 1);
+    var stationAreas = areas(phases().filter(function (p) { return /station|breakout|skill/i.test(p); })[0] || '');
+    var want = ['Fielding (Infield)', 'Hitting', 'Baserunning'].filter(function (a) { return stationAreas.indexOf(a) >= 0; });
+    if (want.length < 3) want = stationAreas.slice(0, 3);
+    var stations = want.map(function (a) { return pick(function (d) { return d.area === a; }, 1)[0]; }).filter(Boolean);
+    var std = S.team && S.team.standard && S.team.standard.rules && S.team.standard.rules.length;
+    var blocks = [];
+    if (stretch.length) blocks.push({ id: uid(), kind: 'single', label: 'Stretching', minutes: 5, rotations: 1, items: stretch.map(itemFrom) });
+    if (throwing.length) blocks.push({ id: uid(), kind: 'single', label: '', minutes: 8, rotations: 1, items: throwing.map(itemFrom) });
+    if (game.length) blocks.push({ id: uid(), kind: 'single', label: '', minutes: 8, rotations: 1, items: game.map(itemFrom) });
+    blocks.push({ id: uid(), kind: 'break', label: 'Water break', minutes: 3, rotations: 1, items: [] });
+    if (stations.length) blocks.push({ id: uid(), kind: 'stations', label: 'Skill Stations', minutes: 10, rotations: stations.length, items: stations.map(itemFrom) });
+    blocks.push({ id: uid(), kind: 'single', label: '', minutes: 3, rotations: 1, items: [{ id: uid(), fromLib: false, name: 'Wrap-up huddle', phase: '', area: '', details: std ? 'Recap ' + (S.team.standard.title || 'our standard') + '. Shout-outs for great effort.' : 'Recap what we worked on. Shout-outs for great effort.', link: '', coach: '', notes: '' }] });
+    S.plan.blocks = blocks; S.selBlock = null; changed();
+    toast('Auto-filled — swap drills or minutes as needed');
+  });
+}
+
+function findBlock(id) { return S.plan.blocks.filter(function (b) { return b.id === id; })[0]; }
+function setMeta(k, v) { S.plan[k] = v; persist(); renderTotals(); if (k === 'start') renderTimes(); }
+function setB(id, k, v) { var b = findBlock(id); b[k] = (k === 'minutes' || k === 'rotations') ? Math.max(0, +v || 0) : v; persist(); renderTotals(); if (k !== 'label') renderTimes(); }
+function setI(bid, iid, k, v) { var b = findBlock(bid); var it = b.items.filter(function (i) { return i.id === iid; })[0]; it[k] = v; if (k === 'name' || k === 'details') it.fromLib = false; persist(); }
+function delBlock(id) { S.plan.blocks = S.plan.blocks.filter(function (b) { return b.id !== id; }); if (S.selBlock === id) S.selBlock = null; changed(); }
+function delItem(bid, iid) { var b = findBlock(bid); b.items = b.items.filter(function (i) { return i.id !== iid; }); if (!b.items.length && b.kind === 'single') return delBlock(bid); changed(); }
+function moveBlock(id, dir) { var a = S.plan.blocks, i = a.findIndex(function (b) { return b.id === id; }), j = i + dir; if (j < 0 || j >= a.length) return; var t = a[i]; a[i] = a[j]; a[j] = t; changed(); }
+function toStations(id) { var b = findBlock(id); b.kind = 'stations'; b.rotations = Math.max(2, b.items.length); b.label = b.label || 'Skill Stations'; S.selBlock = id; changed(); }
+function changed() { persist(); renderPlan(); renderLibrary(); }
+
+function renderMeta() {
+  var p = S.plan;
+  $('pTitle').value = p.title || ''; $('pDate').value = p.date || ''; $('pStart').value = p.start || ''; $('pLoc').value = p.location || '';
+  $('pTarget').value = p.target || 60; $('pCoaches').value = p.coaches || ''; $('pFocus').value = p.focus || '';
+  $('coachList').innerHTML = coachNames().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+}
+function renderTotals() {
+  var t = totalMinutes(), g = +S.plan.target || 60;
+  $('totText').textContent = t + ' / ' + g + ' min';
+  $('bar').className = 'bar' + (t > g ? ' over' : '');
+  $('bar').firstElementChild.style.width = Math.min(100, t / g * 100) + '%';
+  $('endText').textContent = S.plan.start ? 'Ends ' + fmtTime(S.plan.start, t) + (t > g ? ' · ' + (t - g) + ' min over' : (t < g ? ' · ' + (g - t) + ' min left' : ' · right on time')) : '';
+}
+function renderTimes() {
+  var acc = 0; S.plan.blocks.forEach(function (b) {
+    var el = document.querySelector('[data-when="' + b.id + '"]'); if (el) { el.querySelector('.t').textContent = S.plan.start ? fmtTime(S.plan.start, acc) : '+' + acc; el.querySelector('.d').textContent = blockMinutes(b) + ' min'; }
+    acc += blockMinutes(b);
+  });
+}
+function renderPlan() {
+  renderMeta(); renderTotals();
+  var p = S.plan, acc = 0;
+  if (!p.blocks.length) {
+    $('blocks').innerHTML = '<div class="empty-plan"><img src="' + esc(logoSrc()) + '" alt=""><b>Build your practice</b><br>Tap <b>+</b> on drills in the library, add a station rotation,<br>or use <b>⚡ Auto-fill 1-hr practice</b> to start from a template.</div>';
+    return;
+  }
+  $('blocks').innerHTML = p.blocks.map(function (b) {
+    var mins = blockMinutes(b), t = p.start ? fmtTime(p.start, acc) : '+' + acc; acc += mins;
+    var head = '', body = '', bid = "'" + b.id + "'";
+    var ctrls = '<button class="ghost" title="Move up" onclick="moveBlock(' + bid + ',-1)">▲</button><button class="ghost" title="Move down" onclick="moveBlock(' + bid + ',1)">▼</button><button class="ghost" title="Remove" onclick="delBlock(' + bid + ')">✕</button>';
+    if (b.kind === 'break') {
+      head = '<div class="brow"><div class="ttl"><input value="' + esc(b.label) + '" oninput="setB(' + bid + ',\'label\',this.value)"></div>' +
+        '<div class="mins"><input type="number" min="0" value="' + b.minutes + '" oninput="setB(' + bid + ',\'minutes\',this.value)"> min</div>' + ctrls + '</div>';
+    } else if (b.kind === 'stations') {
+      head = '<div class="brow"><div class="ttl"><div class="kicker">Station rotation — groups rotate at the same time</div><input value="' + esc(b.label) + '" oninput="setB(' + bid + ',\'label\',this.value)"></div>' +
+        '<div class="mins"><input type="number" min="1" value="' + b.minutes + '" oninput="setB(' + bid + ',\'minutes\',this.value)"> min ×' +
+        '<input type="number" min="1" value="' + b.rotations + '" oninput="setB(' + bid + ',\'rotations\',this.value)"> rotations</div>' + ctrls + '</div>';
+      body = b.items.map(function (it, i) { return itemHtml(b, it, 'Station ' + String.fromCharCode(65 + i)); }).join('') +
+        '<div class="slot" onclick="S.selBlock=' + bid + ';renderPlan()">' + (S.selBlock === b.id ? '<b>Selected</b> — tap <b>+</b> on a library drill to add a station' : 'Tap here, then <b>+</b> on library drills to add stations') + '</div>';
+    } else {
+      head = '<div class="brow"><div class="ttl"><input placeholder="' + esc(b.items[0] ? ((b.items[0].phase ? b.items[0].phase + ' · ' : '') + (b.items[0].area || '')) : 'Block label') + '" value="' + esc(b.label) + '" oninput="setB(' + bid + ',\'label\',this.value)"></div>' +
+        '<div class="mins"><input type="number" min="0" value="' + b.minutes + '" oninput="setB(' + bid + ',\'minutes\',this.value)"> min</div>' +
+        '<button class="ghost" title="Turn into stations" onclick="toStations(' + bid + ')">⇉</button>' + ctrls + '</div>';
+      body = b.items.map(function (it) { return itemHtml(b, it, ''); }).join('');
+    }
+    return '<div class="block ' + b.kind + (S.selBlock === b.id ? ' sel' : '') + '" data-id="' + b.id + '">' +
+      '<div class="when" draggable="true" data-when="' + b.id + '" title="Drag to reorder"><div class="t">' + t + '</div><div class="d">' + mins + ' min</div><div class="grip">⋮⋮</div></div>' +
+      '<div class="bbody">' + head + (body ? '<div class="items">' + body + '</div>' : '') + '</div></div>';
+  }).join('');
+  wireDrag();
+}
+function itemHtml(b, it, station) {
+  var ids = "'" + b.id + "','" + it.id + "'", link = safeUrl(it.link);
+  var nameField = it.fromLib ? '<span>' + (station ? '<span class="kicker">' + station + '</span><br>' : '') + esc(it.name) + '</span>'
+    : '<span>' + (station ? '<span class="kicker">' + station + '</span><br>' : '') + '<input value="' + esc(it.name) + '" oninput="setI(' + ids + ',\'name\',this.value)" style="font-weight:600;padding:4px 6px"></span>';
+  return '<div class="item"><div class="nm">' + nameField +
+    (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener" title="Watch video" style="text-decoration:none">▶</a>' : '') +
+    '<button class="ghost" title="Remove" onclick="delItem(' + ids + ')">✕</button></div>' +
+    (it.fromLib ? (it.details ? '<div class="dt">' + esc(it.details) + '</div>' : '') :
+      '<textarea rows="2" placeholder="Details" style="margin:4px 0 6px;font-size:12.5px;min-height:40px" oninput="setI(' + ids + ',\'details\',this.value)">' + esc(it.details) + '</textarea>') +
+    '<div class="row2"><input placeholder="Coach" list="coachList" value="' + esc(it.coach) + '" oninput="setI(' + ids + ',\'coach\',this.value)">' +
+    '<input placeholder="Notes for today" value="' + esc(it.notes) + '" oninput="setI(' + ids + ',\'notes\',this.value)"></div></div>';
+}
+function wireDrag() {
+  var dragId = null;
+  document.querySelectorAll('.when[draggable]').forEach(function (h) {
+    h.addEventListener('dragstart', function (e) { dragId = h.dataset.when; h.parentNode.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+    h.addEventListener('dragend', function () { document.querySelectorAll('.block').forEach(function (x) { x.classList.remove('dragging', 'drop-before'); }); });
+  });
+  document.querySelectorAll('.block').forEach(function (el) {
+    el.addEventListener('dragover', function (e) { if (!dragId) return; e.preventDefault(); document.querySelectorAll('.block').forEach(function (x) { x.classList.remove('drop-before'); }); el.classList.add('drop-before'); });
+    el.addEventListener('drop', function (e) {
+      e.preventDefault(); var to = el.dataset.id; if (!dragId || dragId === to) return;
+      var a = S.plan.blocks, from = a.findIndex(function (b) { return b.id === dragId; }); var item = a.splice(from, 1)[0];
+      var ti = a.findIndex(function (b) { return b.id === to; }); a.splice(ti, 0, item); dragId = null; changed();
+    });
+  });
+  var c = $('blocks'); c.ondragover = function (e) { if (e.target === c) e.preventDefault(); };
+  c.ondrop = function (e) { if (e.target !== c || !dragId) return; var a = S.plan.blocks, from = a.findIndex(function (b) { return b.id === dragId; }); a.push(a.splice(from, 1)[0]); dragId = null; changed(); };
+}
+
+/* ---------- saved plans ---------- */
+function newPlan() {
+  (S.plan.blocks.length ? confirmBox('Start a new blank plan? Save this one first if you want to keep it.', 'Start new') : Promise.resolve(true))
+    .then(function (ok) { if (ok) { S.plan = blankPlan(); S.selBlock = null; changed(); } });
+}
+function savePlan() {
+  var btn = $('pSave'); busy(btn, true, 'Saving…');
+  if (!S.plan.id) S.plan.id = 'p' + uid();
+  var rec = { id: S.plan.id, title: S.plan.title || 'Practice', date: S.plan.date || '', saved: Date.now(), plan: JSON.parse(JSON.stringify(S.plan)) };
+  Store.put('plans', rec).then(function () {
+    S.plans = S.plans.filter(function (p) { return p.id !== rec.id; }).concat([rec]); persist(); toast('Plan saved');
+  }).catch(function (e) { toast(e.message, true); }).then(function () { busy(btn, false); });
+}
+function openPlans() { renderPlanList(); openModal('plansModal'); }
+function renderPlanList() {
+  var list = S.plans.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') || b.saved - a.saved; });
+  $('planList').innerHTML = list.length ? list.map(function (p) {
+    return '<div class="pl"><div><b>' + esc(p.title) + '</b><br><span class="hint">' + esc(p.date ? fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'No date') + ' · saved ' + esc(new Date(p.saved).toLocaleDateString()) + '</span></div>' +
+      '<button onclick="loadPlan(\'' + p.id + '\',false)">Open</button><button onclick="loadPlan(\'' + p.id + '\',true)" title="Copy as a new plan for today">Copy</button><button class="ghost" title="Delete" onclick="removePlan(\'' + p.id + '\')">🗑</button></div>';
+  }).join('') : '<div class="hint">No saved plans yet. Use 💾 Save on a plan.</div>';
+}
+function loadPlan(id, asCopy) {
+  var rec = S.plans.filter(function (p) { return p.id === id; })[0]; if (!rec) return;
+  S.plan = JSON.parse(JSON.stringify(rec.plan));
+  if (asCopy) { S.plan.id = null; S.plan.date = todayIso(); S.plan.blocks.forEach(function (b) { b.items.forEach(function (it) { it.notes = ''; }); }); }
+  S.selBlock = null; refreshPlanFromLibrary(); changed(); closeModal('plansModal'); toast(asCopy ? 'Copied “' + rec.title + '” — save it to keep it' : 'Opened “' + rec.title + '”');
+}
+function removePlan(id) {
+  var rec = S.plans.filter(function (p) { return p.id === id; })[0];
+  confirmBox('Delete the saved plan “' + (rec ? rec.title : '') + '”?', 'Delete', true).then(function (ok) {
+    if (!ok) return openModal('plansModal');
+    Store.remove('plans', id).then(function () { S.plans = S.plans.filter(function (p) { return p.id !== id; }); if (S.plan.id === id) S.plan.id = null; renderPlanList(); openModal('plansModal'); }).catch(function (e) { toast(e.message, true); });
+  });
+}
+
+/* ---------- drill editor ---------- */
+function openDrillEditor(id) {
+  var d = id ? drillById(id) : null;
+  S.editing = d;
+  $('dmTitle').textContent = d ? 'Edit drill' : 'New drill';
+  var ps = phases();
+  $('dPhase').innerHTML = ps.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '<option value="__new">+ New phase…</option>';
+  $('dPhase').value = d ? d.phase : ($('fPhase').value || ps[ps.length - 1] || '__new');
+  $('dPhaseNew').value = '';
+  var startArea = d ? d.area : (areas($('dPhase').value).indexOf($('fArea').value) >= 0 ? $('fArea').value : '');
+  phaseChanged(startArea);
+  $('dName').value = d ? d.name : ''; $('dDetails').value = d ? d.details : ''; $('dLink').value = d ? d.link : '';
+  $('dDelete').style.display = d ? '' : 'none'; $('dDelete').textContent = d && d.builtin ? 'Hide drill' : 'Delete drill';
+  $('dReset').style.display = d && d.builtin && d.edited ? '' : 'none';
+  $('dFill').style.display = IN_CLAUDE ? '' : 'none';
+  openModal('drillModal'); setTimeout(function () { $('dName').focus(); }, 50);
+}
+function phaseChanged(keep) {
+  var v = $('dPhase').value; $('dPhaseNew').style.display = v === '__new' ? '' : 'none';
+  if (v === '__new') setTimeout(function () { $('dPhaseNew').focus(); }, 0);
+  var list = v === '__new' ? [] : areas(v), cur = keep;
+  if (cur === undefined) { cur = $('dArea').value.trim(); if (list.indexOf(cur) < 0) cur = ''; }
+  setAreaOptions(list, cur);
+}
+function setAreaOptions(list, cur) {
+  var sel = $('dAreaSel'), inp = $('dArea');
+  sel.innerHTML = '<option value="">Choose where it goes…</option>' + list.map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '<option value="__new">+ New area…</option>';
+  if (cur && list.indexOf(cur) >= 0) { sel.value = cur; inp.value = cur; inp.style.display = 'none'; }
+  else if (cur || !list.length) { sel.value = '__new'; inp.value = cur || ''; inp.style.display = ''; }
+  else { sel.value = ''; inp.value = ''; inp.style.display = 'none'; }
+}
+function areaChanged() { var v = $('dAreaSel').value, inp = $('dArea'); if (v === '__new') { inp.value = ''; inp.style.display = ''; inp.focus(); } else { inp.value = v; inp.style.display = 'none'; } }
+function drillForm() {
+  return { phase: $('dPhase').value === '__new' ? $('dPhaseNew').value.trim() : $('dPhase').value, area: $('dArea').value.trim(),
+    name: $('dName').value.trim(), details: $('dDetails').value.trim(), link: $('dLink').value.trim() };
+}
+function saveDrill() {
+  var f = drillForm(), e = S.editing;
+  if (!f.name || !f.phase) return toast('Phase and drill name are required', true);
+  if (!f.area) return toast('Choose an Area of Focus (where the drill goes)', true);
+  if (f.link && !safeUrl(f.link)) return toast('Links need to start with https://', true);
+  var dupe = !e && S.drills.some(function (d) { return d.name.toLowerCase() === f.name.toLowerCase(); });
+  (dupe ? confirmBox('A drill named “' + f.name + '” already exists. Add another?', 'Add anyway') : Promise.resolve(true)).then(function (ok) {
+    if (!ok) return openModal('drillModal');
+    var doc = e ? Object.assign({}, S.drillDocs[e.id] || {}, f, { id: e.id }) : Object.assign({ id: 'c' + uid(), created: Date.now() }, f);
+    if (e && e.builtin) doc.edited = true;
+    busy($('dSave'), true, 'Saving…');
+    Store.put('drills', doc).then(function () {
+      S.drillDocs[doc.id] = doc; rebuildDrills(); refreshPlanFromLibrary(); renderFilters(); renderLibrary(); renderPlan();
+      closeModal('drillModal'); toast(e ? 'Drill updated' : 'Drill added to your library');
+    }).catch(function (err) { toast(err.message, true); }).then(function () { busy($('dSave'), false); });
+  });
+}
+function deleteDrill() { var e = S.editing; if (!e) return; closeModal('drillModal'); quickDelete(e.id); }
+function resetDrill() {
+  var e = S.editing; if (!e || !e.builtin) return;
+  Store.remove('drills', e.id).then(function () { delete S.drillDocs[e.id]; rebuildDrills(); refreshPlanFromLibrary(); renderLibrary(); renderPlan(); closeModal('drillModal'); toast('Drill reset to the original'); })
+    .catch(function (err) { toast(err.message, true); });
+}
+
+/* ---------- link → drill (uses Claude inside claude.ai) ---------- */
+function aiDrill(url, hint) {
+  url = String(url || '').trim();
+  if (!safeUrl(url)) return Promise.reject(new Error('That doesn’t look like a web link (it should start with https://): ' + url));
+  if (!String(hint || '').trim()) return Promise.reject(new Error('Add a short description of what the video or page shows — Claude can’t open links from inside this page.'));
+  return window.claude.use('sample').catch(function () { return null; }).then(function (sample) {
+    if (!sample) throw new Error('Claude isn’t available in this view.');
+    var ph = {}, ar = {}; S.drills.forEach(function (d) { ph[d.phase] = 1; ar[d.phase + ' → ' + d.area] = 1; });
+    var level = (S.team && S.team.level) || 'youth';
+    var prompt = 'You help a baseball coach (' + level + ' team) add a drill to their practice drill library, from a link and the coach\'s description of it.\n\n' +
+      'Existing Phase values: ' + Object.keys(ph).join(', ') + '\nExisting Phase → Area of Focus values:\n- ' + Object.keys(ar).join('\n- ') +
+      '\nExisting drill names (avoid duplicates): ' + S.drills.map(function (d) { return d.name; }).join('; ') +
+      '\n\nRules:\n- Reuse an existing Phase and Area of Focus when one fits; only invent a new Area if none fit.\n- name: short, coach-friendly drill name (2-5 words).\n' +
+      '- details: plain sentences a volunteer coach can run on the field: setup and equipment, how it runs, 1-3 key coaching points. Under ~90 words, right for the age group, no markdown.\n' +
+      '- You cannot open the link; rely on the coach\'s description and what the URL itself reveals. Set confidence "low" if the description is vague.\n- suggestedMinutes: typical time for this drill in a 1-hour practice.\n\n' +
+      'Link: ' + url + '\nCoach\'s description: ' + hint + '\n\nReply with only a JSON object: {"phase": string, "area": string, "name": string, "details": string, "suggestedMinutes": integer, "confidence": "high"|"medium"|"low"}';
+    return sample.json(prompt).then(function (v) {
+      if (!v || typeof v !== 'object') throw new Error('Claude’s answer couldn’t be read. Try again.');
+      return { phase: String(v.phase || ''), area: String(v.area || ''), name: String(v.name || ''), details: String(v.details || ''), suggestedMinutes: parseInt(v.suggestedMinutes, 10) || 10,
+        confidence: /^(high|medium|low)$/.test(v.confidence) ? v.confidence : 'medium', link: url };
+    }, function (e) {
+      if (e && e.code === 'not_granted') throw new Error('Allow Claude for this page when claude.ai asks, then try again.');
+      if (e && e.code === 'rate_limited') throw new Error('Too many requests to Claude just now. Wait a minute and try again.');
+      throw new Error((e && e.message) || 'Claude couldn’t write this drill. Try again.');
+    });
+  });
+}
+function fillFromLink() {
+  var url = $('dLink').value.trim(); if (!url) return toast('Paste a link first', true);
+  var hint = $('dName').value.trim() + (($('dDetails').value.trim()) ? ' — ' + $('dDetails').value.trim() : '');
+  busy($('dFill'), true, 'Writing…');
+  aiDrill(url, hint).then(function (r) {
+    if (!$('dName').value.trim()) $('dName').value = r.name;
+    $('dDetails').value = r.details;
+    if (!$('dArea').value.trim() && r.area) { var ph = $('dPhase').value; setAreaOptions(ph === '__new' ? [] : areas(ph), r.area); }
+    toast(r.confidence === 'low' ? 'Draft written — double-check it' : 'Details drafted');
+  }).catch(function (e) { toast(e.message.replace('Add a short description of what the video or page shows', 'Type the drill name or a few words about it first'), true); }).then(function () { busy($('dFill'), false); });
+}
+function openImport() {
+  $('iAiNote').innerHTML = IN_CLAUDE ? 'Describe what each video or page shows, and Claude writes it up as a drill for your library. Review each one before saving.'
+    : '<b>Link import is coming to the app version.</b> For now, use “+ New drill” and paste the link into the drill.';
+  $('iGo').disabled = !IN_CLAUDE;
+  openModal('importModal'); setTimeout(function () { $('iLinks').focus(); }, 50);
+}
+function runImport() {
+  var links = $('iLinks').value.split(/[\s,]+/).map(function (s) { return s.trim(); }).filter(function (s) { return /^https?:\/\//i.test(s); });
+  if (!links.length) return toast('Paste at least one link (starting with https://)', true);
+  var hint = $('iHint').value.trim(), go = $('iGo'); busy(go, true, 'Writing…');
+  var existing = {}; S.drills.forEach(function (d) { if (d.link) existing[d.link.split('?')[0]] = d.name; });
+  var i = 0;
+  (function next() {
+    if (i >= links.length) { busy(go, false); $('iStatus').textContent = ''; $('iLinks').value = ''; return; }
+    var url = links[i++]; $('iStatus').textContent = 'Link ' + i + ' of ' + links.length + '…';
+    var dr = { id: uid(), url: url, state: 'loading', dup: existing[url.split('?')[0]] || null };
+    S.drafts.push(dr); renderDrafts();
+    aiDrill(url, hint).then(function (r) { dr.state = 'ready'; dr.d = r; }).catch(function (e) { dr.state = 'error'; dr.err = e.message; }).then(function () { renderDrafts(); next(); });
+  })();
+}
+function renderDrafts() {
+  var ps = phases();
+  $('drafts').innerHTML = S.drafts.map(function (dr) {
+    var head = '<div class="dh"><span style="flex:1">🔗 ' + esc(dr.url) + '</span>' + (dr.d ? '<span class="conf ' + dr.d.confidence + '">' + dr.d.confidence + ' confidence</span>' : '') + '</div>';
+    if (dr.state === 'loading') return '<div class="draft">' + head + '<div class="hint"><span class="spin"></span> Writing the drill…</div></div>';
+    if (dr.state === 'error') return '<div class="draft err">' + head + '<div>' + esc(dr.err) + '</div><div><button onclick="dropDraft(\'' + dr.id + '\')">Dismiss</button></div></div>';
+    if (dr.state === 'saved') return '<div class="draft saved">' + head + '<div>✓ Saved “' + esc(dr.d.name) + '” to your library</div></div>';
+    var d = dr.d, f = function (k) { return 'data-k="' + k + '" data-id="' + dr.id + '" oninput="editDraft(this)"'; };
+    var phaseOpts = ps.indexOf(d.phase) < 0 ? ps.concat([d.phase]) : ps;
+    var areaList = areas(d.phase), aOpts = areaList.indexOf(d.area) < 0 && d.area ? areaList.concat([d.area]) : areaList;
+    return '<div class="draft">' + head + (dr.dup ? '<div style="color:var(--warn);font-size:12.5px">⚠ This link is already in your library as “' + esc(dr.dup) + '”.</div>' : '') +
+      '<div class="two"><div><label>Phase</label><select ' + f('phase') + '>' + phaseOpts.map(function (p) { return '<option' + (p === d.phase ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Area of Focus</label><input list="dl-' + dr.id + '" value="' + esc(d.area) + '" ' + f('area') + '><datalist id="dl-' + dr.id + '">' + aOpts.map(function (a) { return '<option value="' + esc(a) + '">'; }).join('') + '</datalist></div></div>' +
+      '<div><label>Drill / Activity</label><input value="' + esc(d.name) + '" ' + f('name') + '></div>' +
+      '<div><label>Details &amp; Instructions <span class="hint">(suggested ' + d.suggestedMinutes + ' min)</span></label><textarea rows="4" ' + f('details') + '>' + esc(d.details) + '</textarea></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="dropDraft(\'' + dr.id + '\')">Discard</button><button class="primary" onclick="saveDraft(\'' + dr.id + '\')">Save to library</button></div></div>';
+  }).join('');
+  $('iSaveAll').disabled = !S.drafts.some(function (d) { return d.state === 'ready'; });
+}
+function findDraft(id) { return S.drafts.filter(function (d) { return d.id === id; })[0]; }
+function editDraft(el) { var dr = findDraft(el.dataset.id); dr.d[el.dataset.k] = el.value; if (el.dataset.k === 'phase') renderDrafts(); }
+function dropDraft(id) { S.drafts = S.drafts.filter(function (d) { return d.id !== id; }); renderDrafts(); }
+function saveDraft(id) {
+  var dr = findDraft(id); if (!dr || dr.state !== 'ready') return Promise.resolve();
+  var d = dr.d;
+  if (!String(d.area || '').trim() || !String(d.name || '').trim()) { toast('Each drill needs a name and an Area of Focus', true); return Promise.resolve(); }
+  var doc = { id: 'c' + uid(), created: Date.now(), phase: d.phase, area: d.area.trim(), name: d.name.trim(), details: d.details, link: safeUrl(d.link || dr.url) };
+  dr.state = 'saving';
+  return Store.put('drills', doc).then(function () { dr.state = 'saved'; S.drillDocs[doc.id] = doc; rebuildDrills(); renderFilters(); renderLibrary(); renderDrafts(); })
+    .catch(function (e) { dr.state = 'ready'; toast(e.message, true); renderDrafts(); });
+}
+function saveAllDrafts() {
+  var ids = S.drafts.filter(function (d) { return d.state === 'ready'; }).map(function (d) { return d.id; }), b = $('iSaveAll'); busy(b, true, 'Saving…');
+  ids.reduce(function (p, id) { return p.then(function () { return saveDraft(id); }); }, Promise.resolve()).then(function () { busy(b, false); renderDrafts(); toast('Saved ' + ids.length + ' drill(s)'); });
+}
+
+/* ---------- practice plan document ---------- */
+function planDoc() {
+  var p = S.plan, t = S.team || {}, st = t.standard || {}, rules = (st.rules || []).filter(Boolean), acc = 0, total = totalMinutes(), B = Doc.brand();
+  var rows = p.blocks.map(function (b) {
+    var mins = blockMinutes(b), tm = p.start ? fmtTime(p.start, acc) : '+' + acc + ' min'; acc += mins;
+    var title = b.label || (b.items[0] ? [b.items[0].phase, b.items[0].area].filter(Boolean).join(' · ') : ''), content;
+    if (b.kind === 'break') content = '<div class="bk">' + esc(b.label || 'Break') + '</div>';
+    else if (b.kind === 'stations') {
+      var g = b.items.map(function (_, i) { return String.fromCharCode(65 + i); });
+      content = '<div class="bt">' + esc(title) + '</div><div class="rot">Stations run at the same time · ' + b.minutes + ' min each · ' + b.rotations + ' rotation' + (b.rotations > 1 ? 's' : '') + (g.length > 1 ? ' · Groups rotate ' + g.join(' → ') + ' → ' + g[0] : '') + '</div>' +
+        '<table class="st"><tr>' + b.items.map(function (it, i) { return '<td><div class="sl">Station ' + g[i] + (it.coach ? ' · Coach ' + esc(it.coach) : '') + '</div>' + itemDoc(it, true) + '</td>'; }).join('') + '</tr></table>';
+    } else content = (title ? '<div class="bt">' + esc(title) + '</div>' : '') + b.items.map(function (it) { return itemDoc(it, false); }).join('');
+    return '<tr class="' + b.kind + '"><td class="tm"><b>' + tm + '</b><br><span>' + mins + ' min</span></td><td>' + content + '</td><td class="ck"></td></tr>';
+  }).join('');
+  var meta = [fmtDate(p.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), p.start ? fmtTime(p.start, 0) + ' – ' + fmtTime(p.start, total) : '', p.location, p.coaches ? 'Coaches: ' + p.coaches : ''].filter(Boolean).map(esc).join('  ·  ');
+  var tint = mix(B.p, '#ffffff', 0.9), line = mix(B.p, '#ffffff', 0.72), mid = mix(B.p, '#ffffff', 0.82);
+  var css = Doc.baseCss() +
+    'table.sd{width:100%;border-collapse:separate;border-spacing:5pt 0;margin:0 -5pt 10pt}table.sd td{background:' + tint + ';border:1px solid ' + line + ';border-radius:6pt;padding:6pt 8pt;vertical-align:middle;font-size:9.5pt;font-weight:bold}' +
+    'table.sd td.sl{background:none;border:0;padding:0 4pt 0 5pt;width:1%;white-space:nowrap;font-size:13pt;font-style:italic;font-weight:800;color:' + B.p + ';font-family:"Saira Condensed","Arial Narrow",Helvetica,sans-serif}' +
+    'table.pl{width:100%}table.pl td{background:none!important;border:0!important;padding:0!important;font-size:9.5pt;font-weight:bold}table.pl td.pn{width:20pt}' +
+    '.nb{display:inline-block;width:15pt;height:15pt;line-height:15pt;border-radius:8pt;background:' + B.p + ';color:#fff;text-align:center;font-size:9.5pt}' +
+    '.focus{font-size:10.5pt;margin:0 0 10px}table.plan{width:100%}table.plan>tbody>tr>td{border-top:1px solid #d5dae1;padding:7px 8px;vertical-align:top}' +
+    'td.tm{width:62pt;text-align:center;background:#f2f4f7;font-size:10pt}td.tm span{color:#666;font-size:9pt}td.ck{width:16pt}' +
+    'tr.break td{background:#eef6f0}tr.stations td.tm{background:' + mid + '}.bt{font-size:8.5pt;text-transform:uppercase;letter-spacing:.6px;color:' + B.p + ';font-weight:bold;margin-bottom:3px}' +
+    '.bk{font-weight:bold;color:#1f7a4d}.rot{font-size:9pt;color:#555;margin-bottom:4px}.it{margin:2px 0 6px}.nm{font-weight:bold;font-size:11pt}.dt{font-size:9.5pt;color:#333;margin-top:1px}' +
+    '.nt{font-size:9.5pt;color:#b26a00;margin-top:2px}.lk{font-size:8pt;color:#1e3354;word-break:break-all}' +
+    'table.st{width:100%;table-layout:fixed}table.st td{border:1px solid ' + line + ';background:' + tint + ';padding:5px 6px;vertical-align:top}.sl{font-size:8.5pt;font-weight:bold;text-transform:uppercase;margin-bottom:2px}';
+  var body = Doc.header('Practice plan', p.title || 'Practice', meta) +
+    (rules.length ? '<table class="sd"><tr><td class="sl">' + esc(st.title || 'Our Standard') + '</td>' + rules.map(function (r, i) { return '<td><table class="pl"><tr><td class="pn"><span class="nb">' + (i + 1) + '</span></td><td>' + esc(r) + '</td></tr></table></td>'; }).join('') + '</tr></table>' : '') +
+    (p.focus ? '<div class="focus"><b>Today’s focus:</b> ' + esc(p.focus) + '</div>' : '') +
+    '<table class="plan"><tbody>' + rows + '</tbody></table>' + Doc.footer('Total ' + total + ' min · Target ' + (p.target || 60) + ' min');
+  return { css: css, body: body, title: p.title || 'Practice plan', fileName: (p.title || 'Practice') + (p.date ? ' ' + p.date : '') };
+}
+function itemDoc(it, compact) {
+  var link = safeUrl(it.link);
+  return '<div class="it"><div class="nm">' + esc(it.name) + (!compact && it.coach ? ' <span style="font-weight:normal;color:#666;font-size:9.5pt">— Coach ' + esc(it.coach) + '</span>' : '') + '</div>' +
+    (it.details ? '<div class="dt">' + esc(it.details) + '</div>' : '') + (it.notes ? '<div class="nt">▸ ' + esc(it.notes) + '</div>' : '') +
+    (link ? '<div class="lk">Video: ' + esc(link) + '</div>' : '') + '</div>';
+}
+function printPlan() { if (!S.plan.blocks.length) return toast('Add some drills first', true); Doc.print(planDoc()); }
+function downloadPdf() { if (!S.plan.blocks.length) return toast('Add some drills first', true); Doc.pdf(planDoc(), $('pdfBtn')); }

@@ -1,0 +1,26 @@
+const {chromium}=require('playwright');
+const APP='file:///home/user/practice-plan-builder/app/index.html';
+(async()=>{
+const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:1300,height:900},acceptDownloads:true});
+const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push('pageerror: '+e.message)); p.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text())});
+await p.goto(APP); await p.waitForTimeout(800);
+await p.screenshot({path:'w1.png'});
+await p.fill('#wzBody input >> nth=0','Eastside Eagles'); await p.fill('#wzBody input >> nth=1','10U'); await p.fill('#wzBody input >> nth=2','Spring 2027'); await p.fill('#wzBody input >> nth=3','Eagle Park Field 2');
+await p.click('#wzNext'); await p.waitForTimeout(200);
+await p.setInputFiles('#wzBody input[type=file]','/home/user/practice-plan-builder/assets/eb-badge-cutout.png'); await p.waitForTimeout(800);
+await p.screenshot({path:'w2.png'});
+await p.click('#wzNext'); await p.waitForTimeout(200);
+await p.fill('.coach-row input >> nth=0','Jordan Smith'); await p.click('text=+ Add coach'); await p.fill('.coach-row >> nth=1 >> input >> nth=0','Casey Lee');
+await p.screenshot({path:'w3.png'});
+await p.click('#wzNext'); await p.waitForTimeout(200);
+await p.click('.idea-row .chip >> nth=0'); await p.click('.idea-row .chip >> nth=0'); await p.click('.idea-row .chip >> nth=0');
+await p.screenshot({path:'w4.png'});
+await p.click('#wzNext'); await p.waitForTimeout(200);
+await p.screenshot({path:'w5.png'});
+await p.click('#wzNext'); await p.waitForTimeout(800);
+await p.screenshot({path:'p1.png'});
+await p.click('.plan-actions button:has-text("Auto-fill")'); await p.waitForTimeout(300);
+await p.screenshot({path:'p2.png'});
+const [dl]=await Promise.all([p.waitForEvent('download',{timeout:20000}), p.click('#pdfBtn')]); await dl.saveAs('plan.pdf'); console.log('plan pdf', dl.suggestedFilename());
+console.log('errors',errs); await ctx.storageState({path:'state.json'}); await b.close();
+})().catch(e=>{console.error('FAIL',e.message);process.exit(1)});
