@@ -3,3 +3,4 @@ node_modules/
 .DS_Store
 
 tools/test/app/ri/*.png
+tools/test/app/*.png

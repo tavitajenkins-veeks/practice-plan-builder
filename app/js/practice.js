@@ -19,40 +19,111 @@ function drillById(id) { return S.drills.filter(function (d) { return d.id === i
 function phases() { var o = []; S.drills.forEach(function (d) { if (d.phase && o.indexOf(d.phase) < 0) o.push(d.phase); }); return o; }
 function areas(phase) { var o = []; S.drills.forEach(function (d) { if ((!phase || d.phase === phase) && d.area && o.indexOf(d.area) < 0) o.push(d.area); }); return o; }
 
+/* Library navigation state: phase tab, focus-area chip, quick filters, collapsed groups. Favorites are saved per coach. */
+var LIB = { phase: '', area: '', fav: false, video: false, mine: false, collapsed: {} };
+try { LIB.collapsed = JSON.parse(localStorage.getItem('ppb-ui:collapsed') || '{}') || {}; } catch (e) {}
+function saveCollapsed() { try { localStorage.setItem('ppb-ui:collapsed', JSON.stringify(LIB.collapsed)); } catch (e) {} }
+function isFav(id) { return S.favs.indexOf(id) >= 0; }
+function toggleFav(id, ev) {
+  if (ev) ev.stopPropagation();
+  var i = S.favs.indexOf(id); if (i >= 0) S.favs.splice(i, 1); else S.favs.push(id);
+  Store.setDoc('favs', { ids: S.favs }).catch(function (e) { toast(e.message, true); });
+  renderFilters(); renderLibrary();
+}
+function shortPhase(p) { return String(p || '').replace(/\s*\(.*\)$/, ''); }
+
+// Drills matching everything except the filter named in `skip` (so each control can show honest counts)
+function libMatch(d, skip) {
+  var q = $('q').value.trim().toLowerCase();
+  if (skip !== 'phase' && LIB.phase && d.phase !== LIB.phase) return false;
+  if (skip !== 'area' && skip !== 'phase' && LIB.area && d.area !== LIB.area) return false;
+  if (LIB.fav && !isFav(d.id)) return false;
+  if (LIB.video && !safeUrl(d.link)) return false;
+  if (LIB.mine && d.builtin) return false;
+  if (q && q.split(/\s+/).some(function (w) { return (d.name + ' ' + d.details + ' ' + d.area + ' ' + d.phase).toLowerCase().indexOf(w) < 0; })) return false;
+  return true;
+}
+function countBy(fn) { return S.drills.filter(fn).length; }
+
 function renderFilters() {
-  var cur = $('fPhase').value;
-  $('fPhase').innerHTML = '<option value="">All phases</option>' + phases().map(function (p) { return '<option' + (p === cur ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('');
-  renderAreaFilter();
+  var ph = phases();
+  if (LIB.phase && ph.indexOf(LIB.phase) < 0) LIB.phase = '';
+  var tab = function (val, label) {
+    var n = countBy(function (d) { return (!val || d.phase === val) && libMatch(d, 'phase'); });
+    return '<button type="button" role="tab" aria-selected="' + (LIB.phase === val) + '" class="ptab' + (LIB.phase === val ? ' on' : '') + '" onclick="setLibPhase(this.dataset.v)" data-v="' + esc(val) + '">' + esc(label) + ' <span class="n">' + n + '</span></button>';
+  };
+  $('libPhases').innerHTML = tab('', 'All') + ph.map(function (p) { return tab(p, shortPhase(p)); }).join('');
+  var ar = areas(LIB.phase);
+  if (LIB.area && ar.indexOf(LIB.area) < 0) LIB.area = '';
+  var chip = function (val, label) {
+    var n = countBy(function (d) { return (!val || d.area === val) && libMatch(d, 'area'); });
+    return '<button type="button" class="achip2' + (LIB.area === val ? ' on' : '') + (n ? '' : ' zero') + '" onclick="setLibArea(this.dataset.v)" data-v="' + esc(val) + '">' + esc(label) + ' <span class="n">' + n + '</span></button>';
+  };
+  $('libAreas').innerHTML = LIB.phase && ar.length > 1 ? chip('', 'All areas') + ar.map(function (a) { return chip(a, a); }).join('') : '';
+  var qf = function (key, label, title) { return '<button type="button" class="qf' + (LIB[key] ? ' on' : '') + '" aria-pressed="' + LIB[key] + '" title="' + title + '" onclick="LIB.' + key + '=!LIB.' + key + ';renderFilters();renderLibrary()">' + label + '</button>'; };
+  $('libQuick').innerHTML = qf('fav', '★ Favorites', 'Only drills you starred') + qf('video', '▶ Has video', 'Only drills with a video link') +
+    (S.drills.some(function (d) { return !d.builtin; }) ? qf('mine', 'My drills', 'Only drills you added') : '');
 }
-function renderAreaFilter() {
-  var cur = $('fArea').value, ph = $('fPhase').value;
-  $('fArea').innerHTML = '<option value="">All areas</option>' + areas(ph).map(function (a) { return '<option' + (a === cur ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('');
+function renderAreaFilter() { renderFilters(); }
+function setLibPhase(v) { LIB.phase = v; LIB.area = ''; renderFilters(); renderLibrary(); $('libList').scrollTop = 0; }
+function setLibArea(v) { LIB.area = LIB.area === v ? '' : v; renderFilters(); renderLibrary(); $('libList').scrollTop = 0; }
+function libSearch() { $('qClear').style.display = $('q').value ? '' : 'none'; renderFilters(); renderLibrary(); }
+function clearSearch() { $('q').value = ''; libSearch(); $('q').focus(); }
+function resetLibFilters() { LIB.phase = ''; LIB.area = ''; LIB.fav = LIB.video = LIB.mine = false; $('q').value = ''; libSearch(); }
+function toggleGroup(key) { if (LIB.collapsed[key]) delete LIB.collapsed[key]; else LIB.collapsed[key] = 1; saveCollapsed(); renderLibrary(); }
+function setAllGroups(collapse) {
+  var keys = {}; S.drills.forEach(function (d) { keys[d.phase + '|' + d.area] = 1; });
+  Object.keys(keys).forEach(function (k) { if (collapse) LIB.collapsed[k] = 1; else delete LIB.collapsed[k]; });
+  saveCollapsed(); renderLibrary();
 }
+function hl(text, q) {
+  var out = esc(text); if (!q) return out;
+  q.split(/\s+/).filter(function (w) { return w.length > 1; }).forEach(function (w) {
+    out = out.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<]*>)', 'ig'), '<mark>$1</mark>');
+  });
+  return out;
+}
+
 function inPlan() { var o = {}; (S.plan ? S.plan.blocks : []).forEach(function (b) { b.items.forEach(function (it) { if (it.drillId) o[it.drillId] = 1; }); }); return o; }
 
+function drillRow(d, used, q) {
+  var link = safeUrl(d.link), fav = isFav(d.id);
+  return '<div class="drill">' +
+    '<button class="add-btn" title="Add to plan" aria-label="Add ' + esc(d.name) + ' to plan" onclick="addToPlan(\'' + d.id + '\')">+</button>' +
+    '<div class="info"><div class="nm">' + hl(d.name, q) + (used[d.id] ? ' <span class="in-plan">✓ in plan</span>' : '') + (!d.builtin ? ' <span class="mine">mine</span>' : '') + '</div>' +
+    '<div class="dt' + (d.details ? '' : ' empty') + '">' + (d.details ? hl(d.details, q) : esc(link ? 'Video only — no written details yet' : 'No details yet')) + '</div></div>' +
+    '<div class="acts"><button class="ghost star' + (fav ? ' on' : '') + '" title="' + (fav ? 'Remove from favorites' : 'Add to favorites') + '" aria-pressed="' + fav + '" onclick="toggleFav(\'' + d.id + '\',event)">' + (fav ? '★' : '☆') + '</button>' +
+    (link ? '<a class="ghost" href="' + esc(link) + '" target="_blank" rel="noopener" title="Watch video">▶</a>' : '') +
+    '<button class="ghost" title="Edit" onclick="openDrillEditor(\'' + d.id + '\')">✎</button>' +
+    '<button class="ghost" title="' + (d.builtin ? 'Hide' : 'Delete') + '" onclick="quickDelete(\'' + d.id + '\')">🗑</button></div></div>';
+}
+
 function renderLibrary() {
-  var q = $('q').value.trim().toLowerCase(), ph = $('fPhase').value, ar = $('fArea').value, used = inPlan();
-  var order = {}; S.drills.forEach(function (d) { var k = d.phase + '|' + d.area; if (!(k in order)) order[k] = Object.keys(order).length; });
-  var list = S.drills.filter(function (d) {
-    if (ph && d.phase !== ph) return false;
-    if (ar && d.area !== ar) return false;
-    if (q && (d.name + ' ' + d.details + ' ' + d.area + ' ' + d.phase).toLowerCase().indexOf(q) < 0) return false;
-    return true;
-  }).map(function (d, i) { return [d, i]; }).sort(function (x, y) { return (order[x[0].phase + '|' + x[0].area] - order[y[0].phase + '|' + y[0].area]) || (x[1] - y[1]); }).map(function (x) { return x[0]; });
-  $('libCount').textContent = S.drills.length;
-  var html = '', last = '';
+  var q = $('q').value.trim().toLowerCase(), used = inPlan(), searching = !!q;
+  var list = S.drills.filter(function (d) { return libMatch(d); });
+  // Group by phase, then focus area, in library order
+  var groups = [], byKey = {};
   list.forEach(function (d) {
-    var key = d.phase + '|' + d.area, link = safeUrl(d.link);
-    if (key !== last) { html += '<div class="grp"><div class="grp-h"><span class="ph">' + esc(d.phase) + '</span><span>›</span><span>' + esc(d.area || '—') + '</span></div>'; last = key; }
-    html += '<div class="drill">' +
-      '<button class="add-btn" title="Add to plan" onclick="addToPlan(\'' + d.id + '\')">+</button>' +
-      '<div class="info"><div class="nm">' + esc(d.name) + (used[d.id] ? ' <span class="in-plan">✓ in plan</span>' : '') + (!d.builtin ? ' <span class="mine">mine</span>' : '') + '</div>' +
-      '<div class="dt' + (d.details ? '' : ' empty') + '">' + esc(d.details || (link ? 'Video only — no written details yet' : 'No details yet')) + '</div></div>' +
-      '<div class="acts">' + (link ? '<a class="ghost" href="' + esc(link) + '" target="_blank" rel="noopener" title="Watch video">▶</a>' : '') +
-      '<button class="ghost" title="Edit" onclick="openDrillEditor(\'' + d.id + '\')">✎</button>' +
-      '<button class="ghost" title="' + (d.builtin ? 'Hide' : 'Delete') + '" onclick="quickDelete(\'' + d.id + '\')">🗑</button></div></div>';
+    var k = d.phase + '|' + d.area;
+    if (!byKey[k]) { byKey[k] = { key: k, phase: d.phase, area: d.area, items: [] }; groups.push(byKey[k]); }
+    byKey[k].items.push(d);
   });
-  $('libList').innerHTML = html || '<div class="hint" style="padding:14px">' + (S.drills.length ? 'No drills match.' : 'Your library is empty. Add a drill, or turn the starter library on in the Team tab.') + '</div>';
+  var pOrder = phases(); groups.sort(function (a, b) { return pOrder.indexOf(a.phase) - pOrder.indexOf(b.phase); });
+  $('libCount').textContent = S.drills.length;
+  var filtered = list.length !== S.drills.length;
+  var html = '<div class="lib-status"><span>' + (filtered ? '<b>' + list.length + '</b> of ' + S.drills.length + ' drills' : S.drills.length + ' drills') + '</span>' +
+    (filtered ? '<a href="#" onclick="resetLibFilters();return false">Clear filters</a>' : '') + '<span class="grow"></span>' +
+    (groups.length > 1 && !searching ? '<a href="#" onclick="setAllGroups(true);return false">Collapse all</a><a href="#" onclick="setAllGroups(false);return false">Expand all</a>' : '') + '</div>';
+  var lastPhase = null;
+  groups.forEach(function (g) {
+    if (!LIB.phase && g.phase !== lastPhase) { html += '<div class="phase-h">' + esc(g.phase || 'Other') + '</div>'; lastPhase = g.phase; }
+    var shut = !searching && !LIB.area && LIB.collapsed[g.key];
+    html += '<div class="grp' + (shut ? ' shut' : '') + '"><button type="button" class="grp-h" aria-expanded="' + !shut + '" onclick="toggleGroup(this.dataset.k)" data-k="' + esc(g.key) + '">' +
+      '<span class="chev">▾</span><span class="ar">' + esc(g.area || 'General') + '</span><span class="n">' + g.items.length + '</span></button>' +
+      (shut ? '' : g.items.map(function (d) { return drillRow(d, used, q); }).join('')) + '</div>';
+  });
+  if (!list.length) html += '<div class="hint" style="padding:14px">' + (S.drills.length ? 'No drills match. <a href="#" onclick="resetLibFilters();return false">Clear filters</a>' + (LIB.fav && !S.favs.length ? '<br>Tap ☆ on any drill to add it to your favorites.' : '') : 'Your library is empty. Add a drill, or turn the starter library on in the Team tab.') + '</div>';
+  $('libList').innerHTML = html;
 }
 function quickDelete(id) {
   var d = drillById(id); if (!d) return;

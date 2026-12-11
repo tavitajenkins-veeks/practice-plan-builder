@@ -1,7 +1,7 @@
 /* App shell: state, startup, tabs. */
 var S = {
   team: null, logo: null,
-  drillDocs: {}, drills: [], plans: [], players: [], games: [],
+  drillDocs: {}, drills: [], favs: [], plans: [], players: [], games: [],
   plan: null, selBlock: null, editing: null, drafts: [],
   view: 'practice', ready: {}
 };
@@ -31,7 +31,8 @@ function boot() {
   $('loading').classList.add('on');
   return Store.init().then(function (mode) {
     return Promise.all([Store.getDoc('team'), Store.getDoc('logo'), Store.getDoc('draft'),
-      Store.list('drills'), Store.list('plans'), Store.list('players'), Store.list('games')]).then(function (r) {
+      Store.list('drills'), Store.list('plans'), Store.list('players'), Store.list('games'), Store.getDoc('favs')]).then(function (r) {
+      S.favs = (r[7] && r[7].ids) || [];
       S.team = r[0]; S.logo = r[1] && r[1].dataUrl || null;
       S.drillDocs = {}; r[3].forEach(function (d) { S.drillDocs[d.id] = d; });
       S.plans = r[4]; S.players = r[5]; S.games = r[6].map(function (g) { g.innings = +g.innings || 6; return g; });

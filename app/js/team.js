@@ -262,7 +262,7 @@ function exportDrillsCsv(btn) {
 var LISTS = ['drills', 'plans', 'players', 'games'];
 function downloadBackup(btn) {
   var data = { app: 'practice-plan-builder', version: 1, exported: new Date().toISOString(), team: S.team, logo: S.logo,
-    drills: Object.keys(S.drillDocs).map(function (k) { return S.drillDocs[k]; }), plans: S.plans, players: S.players, games: S.games, draft: S.plan };
+    drills: Object.keys(S.drillDocs).map(function (k) { return S.drillDocs[k]; }), plans: S.plans, players: S.players, games: S.games, draft: S.plan, favs: S.favs };
   saveFile(cleanFileName((S.team.name || 'Team') + ' backup ' + todayIso()) + '.json', new Blob([JSON.stringify(data)], { type: 'application/json' }))
     .then(function (ok) { if (ok) toast('Backup downloaded'); }).catch(function (e) { toast(e.message, true); });
 }
@@ -278,6 +278,7 @@ function restoreBackup(input) {
         var jobs = [Store.setDoc('team', d.team)];
         if (d.logo) jobs.push(Store.setDoc('logo', { dataUrl: d.logo }));
         if (d.draft) jobs.push(Store.setDoc('draft', d.draft));
+        if (d.favs && d.favs.length) jobs.push(Store.setDoc('favs', { ids: d.favs }));
         LISTS.forEach(function (c) { (d[c] || []).forEach(function (it) { if (it && it.id) jobs.push(Store.put(c, it)); }); });
         return Promise.all(jobs);
       }).then(function () { toast('Backup restored'); return boot(); });
@@ -285,7 +286,7 @@ function restoreBackup(input) {
   }).catch(function (e) { toast(e.message, true); });
 }
 function wipe() {
-  var jobs = [Store.delDoc('team'), Store.delDoc('logo'), Store.delDoc('draft')];
+  var jobs = [Store.delDoc('team'), Store.delDoc('logo'), Store.delDoc('draft'), Store.delDoc('favs')];
   LISTS.forEach(function (c) { jobs.push(Store.list(c).then(function (items) { return Promise.all(items.map(function (it) { return Store.remove(c, it.id); })); })); });
   return Promise.all(jobs);
 }
