@@ -72,3 +72,18 @@ Each link costs about a cent or two. It uses Claude Opus 5.5 with low effort. To
 - **Facebook/Instagram links** usually show very little text to scripts. The app warns you when that happens. Type a short note in the "Optional note" box (e.g. "one-knee fielding progression"), then run it again or edit the draft. YouTube links work best because the full video description is read.
 - **After you change the code**, go to **Deploy → Manage deployments → ✏ → Version: New version → Deploy** so the web app URL serves the update.
 - The plan you're working on is auto-saved in your browser. Use 💾 Save to keep it in the sheet.
+
+## Hosting the app on GitHub Pages
+
+`.github/workflows/pages.yml` publishes the `app/` folder as a website on every push to `main`.
+
+One-time setup on GitHub:
+1. Open the repository's **Settings > Pages**.
+2. Under **Build and deployment > Source**, choose **GitHub Actions**.
+3. Go to the **Actions** tab, open **Deploy app to GitHub Pages**, and click **Run workflow** (or push any change to `app/`).
+
+The site appears at `https://<your-username>.github.io/practice-plan-builder/`.
+GitHub Pages is free for public repositories; a private repository needs a paid GitHub plan (Pro, Team or Enterprise).
+
+On the hosted site each coach's team, drills, plans and roster are saved in their own browser (on that device).
+The "From a link" AI drill import only works in the Claude-hosted version.
