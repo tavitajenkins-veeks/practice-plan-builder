@@ -39,14 +39,14 @@
         <button onclick="openDrillEditor()">+ New drill</button>
         <button class="accent" onclick="openImport()">🔗 From a link</button>
       </div>
-      <button type="button" class="lib-mini" id="libMini" onclick="libExpand()" aria-label="Show search and filters"></button>
       <div class="filters">
         <div class="search"><input id="q" type="search" placeholder="Search drills, e.g. “grounders” or “bunt”" aria-label="Search drills" oninput="libSearch()" onkeydown="if(event.key==='Escape')clearSearch()"><button type="button" id="qClear" class="ghost" title="Clear search" onclick="clearSearch()" style="display:none">✕</button></div>
         <div class="ptabs" id="libPhases" role="tablist" aria-label="Practice phase"></div>
         <div class="achips" id="libAreas" aria-label="Focus area"></div>
         <div class="qfs" id="libQuick"></div>
       </div>
-      <div class="lib-list" id="libList" onscroll="libScrolled()"></div>
+      <div class="lib-status" id="libStatus"></div>
+      <div class="lib-list" id="libList"></div>
     </section>
 
     <section class="panel" id="planPanel">
