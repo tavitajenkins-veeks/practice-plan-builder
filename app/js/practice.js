@@ -84,6 +84,23 @@ function hl(text, q) {
   return out;
 }
 
+/* Collapse the search/filter area while scrolling the list, so more drills fit on screen. */
+var LIB_UI = { openAt: -1 };
+function libScrolled() {
+  var lib = $('library'), y = $('libList').scrollTop, compact = lib.classList.contains('compact');
+  if (document.activeElement === $('q')) return;
+  if (!compact && y > 60 && (LIB_UI.openAt < 0 || Math.abs(y - LIB_UI.openAt) > 120)) { lib.classList.add('compact'); LIB_UI.openAt = -1; renderLibMini(); }
+  else if (compact && y < 4) lib.classList.remove('compact');
+}
+function libExpand() { $('library').classList.remove('compact'); LIB_UI.openAt = $('libList').scrollTop; }
+function renderLibMini() {
+  var bits = [];
+  if (LIB.phase) bits.push(shortPhase(LIB.phase)); if (LIB.area) bits.push(LIB.area);
+  if (LIB.fav) bits.push('★ Favorites'); if (LIB.video) bits.push('▶ Video'); if (LIB.mine) bits.push('Mine');
+  var q = $('q').value.trim(); if (q) bits.push('“' + q + '”');
+  var n = document.querySelectorAll('#libList .drill').length;
+  $('libMini').innerHTML = '<span class="ic">🔍</span><span class="tx">' + esc(bits.length ? bits.join(' › ') : 'All drills') + '</span><span class="n">' + n + '</span><span class="more">Search & filter ▾</span>';
+}
 function inPlan() { var o = {}; (S.plan ? S.plan.blocks : []).forEach(function (b) { b.items.forEach(function (it) { if (it.drillId) o[it.drillId] = 1; }); }); return o; }
 
 function drillRow(d, used, q) {
@@ -124,6 +141,7 @@ function renderLibrary() {
   });
   if (!list.length) html += '<div class="hint" style="padding:14px">' + (S.drills.length ? 'No drills match. <a href="#" onclick="resetLibFilters();return false">Clear filters</a>' + (LIB.fav && !S.favs.length ? '<br>Tap ☆ on any drill to add it to your favorites.' : '') : 'Your library is empty. Add a drill, or turn the starter library on in the Team tab.') + '</div>';
   $('libList').innerHTML = html;
+  if ($('library').classList.contains('compact')) renderLibMini();
 }
 function quickDelete(id) {
   var d = drillById(id); if (!d) return;
