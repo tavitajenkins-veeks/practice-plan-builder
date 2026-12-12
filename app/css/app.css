@@ -44,10 +44,11 @@ a{color:var(--brand)}
 header.top{position:sticky;top:0;z-index:20;color:var(--char);padding:12px 20px 0;border-bottom:3px solid var(--brand);
   background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.04)}
 .hrow{display:flex;align-items:center;gap:12px}
-header.top .badge{height:56px;width:auto;max-width:120px;object-fit:contain;display:block}
+header.top .badge{height:56px;width:auto;max-width:120px;object-fit:contain;display:block;flex:none}
+header.top .badge.has-logo{height:96px;max-width:280px}
 .hname{min-width:0}
-header.top h1{font-size:26px;line-height:1.15;font-weight:700;margin:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header.top .sub{color:var(--muted);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top h1{font-size:19px;line-height:1.2;font-weight:700;margin:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top .sub{color:var(--muted);font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spacer{flex:1}
 .sync{font-size:12px;display:flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:#1f9d55}.dot.err{background:var(--danger)}
@@ -73,7 +74,7 @@ main.practice{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:18p
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .panel-h{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .panel-h h2{font-size:15px;margin:0;flex:1}
-#library{position:sticky;top:134px;height:calc(100vh - 166px);min-height:420px;display:flex;flex-direction:column}
+#library{position:sticky;top:calc(var(--hdr,117px) + 17px);height:calc(100vh - var(--hdr,117px) - 49px);min-height:420px;display:flex;flex-direction:column}
 @media (max-width:980px){#library{position:static;height:80vh}}
 .filters{padding:10px 14px 8px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
 .search{position:relative}
@@ -329,8 +330,9 @@ svg.field{width:100%;height:auto;display:block}
 @media (max-width:640px){
   header.top{padding:10px 12px 0}
   header.top .badge{height:44px}
-  header.top h1{font-size:21px}
-  header.top .sub{font-size:12px}
+  header.top .badge.has-logo{height:64px;max-width:170px}
+  header.top h1{font-size:16px}
+  header.top .sub{font-size:11px}
   .sync span:last-child{display:none}
   .std{padding:12px 12px 0}
   main.practice,.split{padding:12px}

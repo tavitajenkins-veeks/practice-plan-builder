@@ -43,17 +43,49 @@ function readFileAsDataUrl(file) { return new Promise(function (res, rej) { var 
 function loadImage(src) { return new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { rej(new Error('That file isn’t an image this device can open. Try a PNG or JPG.')); }; i.src = src; }); }
 // Shrink a logo to at most `max` px on its long side; keep transparency (PNG) when it has any, else JPEG.
 function prepareLogo(file, max) {
-  max = max || 360;
+  max = max || 480;
   return readFileAsDataUrl(file).then(loadImage).then(function (img) {
-    var s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    var w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
+    var box = logoBounds(img);
+    var s = Math.min(1, max / Math.max(box.w, box.h));
+    var w = Math.max(1, Math.round(box.w * s)), h = Math.max(1, Math.round(box.h * s));
     var c = document.createElement('canvas'); c.width = w; c.height = h;
-    var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
-    var px = x.getImageData(0, 0, w, h).data, alpha = false;
+    var x = c.getContext('2d'); x.drawImage(img, box.x, box.y, box.w, box.h, 0, 0, w, h);
+    var id = x.getImageData(0, 0, w, h), px = id.data, alpha = false;
+    // A plain white / light-gray background becomes transparent, so the logo sits cleanly on any banner or page
+    if (box.lightBg) {
+      var bg = box.bg;
+      for (var q = 0; q < px.length; q += 4) {
+        var dist = Math.abs(px[q] - bg[0]) + Math.abs(px[q + 1] - bg[1]) + Math.abs(px[q + 2] - bg[2]);
+        if (dist < 36) px[q + 3] = 0; else if (dist < 80) px[q + 3] = Math.round(px[q + 3] * (dist - 36) / 44);
+      }
+      x.putImageData(id, 0, 0);
+    }
     for (var i = 3; i < px.length; i += 16) if (px[i] < 250) { alpha = true; break; }
-    var url = alpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.88);
+    var url = alpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9);
     return { dataUrl: url, colors: logoColors(px) };
   });
+}
+// The part of the image that isn't empty margin (transparent, or the plain color in the corners), so the logo fills its space.
+function logoBounds(img) {
+  var W = img.naturalWidth, H = img.naturalHeight, full = { x: 0, y: 0, w: W, h: H };
+  var k = Math.min(1, 800 / Math.max(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+  var d; try { d = x.getImageData(0, 0, w, h).data; } catch (e) { return full; }
+  var at = function (i, j) { var o = (j * w + i) * 4; return [d[o], d[o + 1], d[o + 2], d[o + 3]]; };
+  var cs = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)];
+  var bg = cs[0], same = cs.every(function (q) { return Math.abs(q[0] - bg[0]) + Math.abs(q[1] - bg[1]) + Math.abs(q[2] - bg[2]) + Math.abs(q[3] - bg[3]) < 60; });
+  var see = function (o) {
+    if (d[o + 3] < 20) return false;
+    if (!same || bg[3] < 20) return true;
+    return Math.abs(d[o] - bg[0]) + Math.abs(d[o + 1] - bg[1]) + Math.abs(d[o + 2] - bg[2]) > 54;
+  };
+  var x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) if (see((j * w + i) * 4)) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  if (x1 < 0 || (x1 - x0) < w * 0.05 || (y1 - y0) < h * 0.05) return full;
+  var pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  return { x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k, bg: bg, lightBg: same && bg[3] > 200 && Math.min(bg[0], bg[1], bg[2]) > 225 };
 }
 // Most common strong colors in the logo, as suggestions for team colors.
 function logoColors(px) {

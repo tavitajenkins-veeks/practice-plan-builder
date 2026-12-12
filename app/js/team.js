@@ -27,6 +27,8 @@ function applyTheme(team) {
 function renderHeader() {
   var t = S.team || {};
   $('teamLogo').src = logoSrc();
+  $('teamLogo').classList.toggle('has-logo', !!S.logo);
+  $('teamLogo').alt = S.logo ? (t.name || 'Team') + ' logo' : '';
   $('teamTitle').textContent = t.name || 'Your Team';
   $('teamSub').textContent = [t.level, t.season].filter(Boolean).join(' · ') || 'Practice planner & team manager';
   document.title = (t.name ? t.name + ' · ' : '') + 'Practice Planner';

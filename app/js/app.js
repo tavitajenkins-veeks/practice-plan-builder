@@ -27,6 +27,11 @@ function renderAll() {
 }
 function setSync(text, err) { var el = $('sync'); el.innerHTML = '<span class="dot' + (err ? ' err' : '') + '"></span><span>' + esc(text) + '</span>'; el.title = storageNote(); }
 
+// Keep the sticky drill library just below the header, whatever the header's height (it grows with a big logo)
+function syncHeaderHeight() { var h = document.querySelector('header.top'); if (h) document.documentElement.style.setProperty('--hdr', Math.round(h.getBoundingClientRect().height) + 'px'); }
+if (window.ResizeObserver) document.addEventListener('DOMContentLoaded', function () { var h = document.querySelector('header.top'); if (h) new ResizeObserver(syncHeaderHeight).observe(h); });
+window.addEventListener('resize', syncHeaderHeight);
+
 function boot() {
   $('loading').classList.add('on');
   return Store.init().then(function (mode) {
