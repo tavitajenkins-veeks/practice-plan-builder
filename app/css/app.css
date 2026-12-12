@@ -1,3 +1,6 @@
+/* Team lettering: Saira Black Italic (wide), SIL Open Font License, see fonts/OFL.txt */
+@font-face{font-family:"Saira Team";font-style:italic;font-weight:900;font-stretch:125%;font-display:swap;src:url(../fonts/saira-black-italic-wide.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Saira Team";font-style:italic;font-weight:900;font-stretch:125%;font-display:swap;src:url(../fonts/saira-black-italic-wide-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C4,U+2C60-2C7F,U+A720-A7FF}
 /* Practice Planner — themed from each team's colors (set at runtime as --brand / --accent). */
 :root{
   --brand:#1a56a8; --brand-2:#3a6fb6; --brand-dark:#154688; --brand-tint:#e8eef6; --brand-line:#c0d0e7; --brand-rgb:26,86,168; --accent:#c62828;
@@ -42,19 +45,20 @@ a{color:var(--brand)}
 
 /* ---------- header + tabs ---------- */
 header.top{position:sticky;top:0;z-index:20;color:var(--char);padding:12px 20px 0;border-bottom:3px solid var(--brand);
-  background:radial-gradient(circle at 88% 10%, rgba(var(--brand-rgb),.14), transparent 40%),radial-gradient(rgba(var(--brand-rgb),.12) 1.2px, transparent 1.6px) 0 0/9px 9px,#e9ebef}
+  background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.04)}
 .hrow{display:flex;align-items:center;gap:12px}
-header.top .badge{height:56px;width:auto;max-width:90px;object-fit:contain;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.15))}
+header.top .badge{height:56px;width:auto;max-width:120px;object-fit:contain;display:block}
 .hname{min-width:0}
-header.top h1{font-size:28px;line-height:1;font-weight:800;font-style:italic;letter-spacing:.3px;margin:0;color:var(--brand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header.top .sub{color:var(--muted);font-size:12.5px;margin-top:3px}
+header.top h1{font-family:"Saira Team",Impact,"Arial Black",sans-serif;font-size:32px;line-height:1.08;font-weight:900;font-style:italic;font-stretch:125%;letter-spacing:.5px;text-transform:uppercase;
+  margin:0;padding:0 6px 2px 2px;color:var(--brand);-webkit-text-stroke:2.5px #111;paint-order:stroke fill;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top .sub{font-family:"Saira Team",Impact,"Arial Black",sans-serif;font-weight:900;font-style:italic;font-stretch:125%;text-transform:uppercase;letter-spacing:2.5px;color:var(--brand);font-size:11.5px;margin-top:4px;padding-left:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spacer{flex:1}
 .sync{font-size:12px;display:flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:#1f9d55}.dot.err{background:var(--danger)}
 .tabs{display:flex;gap:4px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{border:0;border-radius:9px 9px 0 0;background:transparent;padding:9px 16px 10px;font-weight:700;color:var(--muted);font-size:14px}
-.tabs button:hover{background:rgba(255,255,255,.6);color:var(--ink)}
+.tabs button:hover{background:#f1f3f6;color:var(--ink)}
 .tabs button.on{background:var(--bg);color:var(--brand);box-shadow:inset 0 3px 0 var(--brand)}
 .view{display:none}.view.on{display:block}
 
@@ -73,7 +77,7 @@ main.practice{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:18p
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .panel-h{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .panel-h h2{font-size:15px;margin:0;flex:1}
-#library{position:sticky;top:133px;height:calc(100vh - 165px);min-height:420px;display:flex;flex-direction:column}
+#library{position:sticky;top:134px;height:calc(100vh - 166px);min-height:420px;display:flex;flex-direction:column}
 @media (max-width:980px){#library{position:static;height:80vh}}
 .filters{padding:10px 14px 8px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
 .search{position:relative}
@@ -329,7 +333,8 @@ svg.field{width:100%;height:auto;display:block}
 @media (max-width:640px){
   header.top{padding:10px 12px 0}
   header.top .badge{height:44px}
-  header.top h1{font-size:22px}
+  header.top h1{font-size:22px;-webkit-text-stroke-width:2px}
+  header.top .sub{letter-spacing:1.2px;font-size:10.5px}
   .sync span:last-child{display:none}
   .std{padding:12px 12px 0}
   main.practice,.split{padding:12px}
