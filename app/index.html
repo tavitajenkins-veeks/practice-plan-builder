@@ -142,6 +142,17 @@
     <div><label for="dLink">Video or web link (optional)</label>
       <div class="row"><input id="dLink" type="url" placeholder="https://…"><button id="dFill" onclick="fillFromLink()" title="Have Claude write the details">✨ Write details</button></div>
     </div>
+    <div><label for="dImgIn">Picture or diagram (optional)</label>
+      <div class="dimg" id="dImgBox">
+        <div class="dimg-prev" id="dImgPrev"></div>
+        <div class="dimg-acts">
+          <label class="btn" id="dImgPick" for="dImgIn">Choose picture</label>
+          <input id="dImgIn" type="file" accept="image/*" class="sr-file">
+          <button class="danger-ghost" id="dImgDel" type="button" onclick="setEditImg('')">Remove</button>
+        </div>
+      </div>
+      <div class="hint">Field diagrams and setup photos work well. Coaches can show it on the practice plan.</div>
+    </div>
   </div>
   <div class="mf">
     <button class="left danger-ghost" id="dDelete" onclick="deleteDrill()">Delete drill</button>
@@ -149,6 +160,12 @@
     <button onclick="closeModal('drillModal')">Cancel</button>
     <button class="primary" id="dSave" onclick="saveDrill()">Save</button>
   </div>
+</div></div>
+
+<div class="modal-bg" id="imgModal"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="ivTitle">
+  <h3 id="ivTitle">Diagram</h3>
+  <div class="mb"><img id="ivImg" class="iv-img" alt=""><p id="ivDetails" class="iv-dt"></p></div>
+  <div class="mf"><button class="primary" onclick="closeModal('imgModal')">Close</button></div>
 </div></div>
 
 <div class="modal-bg" id="importModal"><div class="modal wide" role="dialog" aria-modal="true" aria-label="Add drills from links">

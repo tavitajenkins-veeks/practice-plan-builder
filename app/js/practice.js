@@ -20,7 +20,7 @@ function phases() { var o = []; S.drills.forEach(function (d) { if (d.phase && o
 function areas(phase) { var o = []; S.drills.forEach(function (d) { if ((!phase || d.phase === phase) && d.area && o.indexOf(d.area) < 0) o.push(d.area); }); return o; }
 
 /* Library navigation state: phase tab, focus-area chip, quick filters, collapsed groups. Favorites are saved per coach. */
-var LIB = { phase: '', area: '', fav: false, video: false, mine: false, collapsed: {} };
+var LIB = { phase: '', area: '', fav: false, video: false, pic: false, mine: false, collapsed: {} };
 try { LIB.collapsed = JSON.parse(localStorage.getItem('ppb-ui:collapsed') || '{}') || {}; } catch (e) {}
 function saveCollapsed() { try { localStorage.setItem('ppb-ui:collapsed', JSON.stringify(LIB.collapsed)); } catch (e) {} }
 function isFav(id) { return S.favs.indexOf(id) >= 0; }
@@ -40,6 +40,7 @@ function libMatch(d, skip) {
   if (LIB.fav && !isFav(d.id)) return false;
   if (LIB.video && !safeUrl(d.link)) return false;
   if (LIB.mine && d.builtin) return false;
+  if (LIB.pic && !imgSrc(d.image)) return false;
   if (q && q.split(/\s+/).some(function (w) { return (d.name + ' ' + d.details + ' ' + d.area + ' ' + d.phase).toLowerCase().indexOf(w) < 0; })) return false;
   return true;
 }
@@ -62,6 +63,7 @@ function renderFilters() {
   $('libAreas').innerHTML = LIB.phase && ar.length > 1 ? chip('', 'All areas') + ar.map(function (a) { return chip(a, a); }).join('') : '';
   var qf = function (key, label, title) { return '<button type="button" class="qf' + (LIB[key] ? ' on' : '') + '" aria-pressed="' + LIB[key] + '" title="' + title + '" onclick="LIB.' + key + '=!LIB.' + key + ';renderFilters();renderLibrary()">' + label + '</button>'; };
   $('libQuick').innerHTML = qf('fav', '★ Favorites', 'Only drills you starred') + qf('video', '▶ Has video', 'Only drills with a video link') +
+    (S.drills.some(function (d) { return imgSrc(d.image); }) ? qf('pic', '🖼 Has diagram', 'Only drills with a picture or diagram') : '') +
     (S.drills.some(function (d) { return !d.builtin; }) ? qf('mine', 'My drills', 'Only drills you added') : '');
 }
 function renderAreaFilter() { renderFilters(); }
@@ -69,7 +71,7 @@ function setLibPhase(v) { LIB.phase = v; LIB.area = ''; renderFilters(); renderL
 function setLibArea(v) { LIB.area = LIB.area === v ? '' : v; renderFilters(); renderLibrary(); $('libList').scrollTop = 0; }
 function libSearch() { $('qClear').style.display = $('q').value ? '' : 'none'; renderFilters(); renderLibrary(); }
 function clearSearch() { $('q').value = ''; libSearch(); $('q').focus(); }
-function resetLibFilters() { LIB.phase = ''; LIB.area = ''; LIB.fav = LIB.video = LIB.mine = false; $('q').value = ''; libSearch(); }
+function resetLibFilters() { LIB.phase = ''; LIB.area = ''; LIB.fav = LIB.video = LIB.pic = LIB.mine = false; $('q').value = ''; libSearch(); }
 // Keep the heading you tapped in the same spot, so the list doesn't jump when a group opens or closes
 function toggleGroup(key) {
   var list = $('libList'), find = function () { return Array.prototype.filter.call(list.querySelectorAll('.grp-h'), function (h) { return h.dataset.k === key; })[0]; };
@@ -93,9 +95,10 @@ function hl(text, q) {
 function inPlan() { var o = {}; (S.plan ? S.plan.blocks : []).forEach(function (b) { b.items.forEach(function (it) { if (it.drillId) o[it.drillId] = 1; }); }); return o; }
 
 function drillRow(d, used, q) {
-  var link = safeUrl(d.link), fav = isFav(d.id);
+  var link = safeUrl(d.link), fav = isFav(d.id), pic = imgSrc(d.image);
   return '<div class="drill">' +
     '<button class="add-btn" title="Add to plan" aria-label="Add ' + esc(d.name) + ' to plan" onclick="addToPlan(\'' + d.id + '\')">+</button>' +
+    (pic ? '<button class="thumb" title="View diagram" aria-label="View the diagram for ' + esc(d.name) + '" onclick="viewDrillImage(\'' + d.id + '\')"><img src="' + esc(pic) + '" alt="" loading="lazy"></button>' : '') +
     '<div class="info"><div class="nm">' + hl(d.name, q) + (used[d.id] ? ' <span class="in-plan">✓ in plan</span>' : '') + (!d.builtin ? ' <span class="mine">mine</span>' : '') + '</div>' +
     '<div class="dt' + (d.details ? '' : ' empty') + '">' + (d.details ? hl(d.details, q) : esc(link ? 'Video only — no written details yet' : 'No details yet')) + '</div></div>' +
     '<div class="acts"><button class="ghost star' + (fav ? ' on' : '') + '" title="' + (fav ? 'Remove from favorites' : 'Add to favorites') + '" aria-pressed="' + fav + '" onclick="toggleFav(\'' + d.id + '\',event)">' + (fav ? '★' : '☆') + '</button>' +
@@ -178,6 +181,7 @@ function refreshPlanFromLibrary() {
   S.plan.blocks.forEach(function (b) { b.items.forEach(function (it) {
     var d = it.fromLib && it.drillId && drillById(it.drillId);
     if (d) { it.name = d.name; it.details = d.details; it.link = d.link; it.phase = d.phase; it.area = d.area; }
+    if (it.showImg && !itemImg(it)) it.showImg = false;
   }); });
 }
 
@@ -295,8 +299,24 @@ function itemHtml(b, it, station) {
     '<button class="ghost" title="Remove" onclick="delItem(' + ids + ')">✕</button></div>' +
     (it.fromLib ? (it.details ? '<div class="dt">' + esc(it.details) + '</div>' : '') :
       '<textarea rows="2" placeholder="Details" style="margin:4px 0 6px;font-size:12.5px;min-height:40px" oninput="setI(' + ids + ',\'details\',this.value)">' + esc(it.details) + '</textarea>') +
+    itemPicHtml(it, ids) +
     '<div class="row2"><input placeholder="Coach" list="coachList" value="' + esc(it.coach) + '" oninput="setI(' + ids + ',\'coach\',this.value)">' +
     '<input placeholder="Notes for today" value="' + esc(it.notes) + '" oninput="setI(' + ids + ',\'notes\',this.value)"></div></div>';
+}
+// The picture of a plan item comes from its library drill, so editing the drill's picture updates every plan
+function itemImg(it) { var d = it.drillId && drillById(it.drillId); return d ? imgSrc(d.image) : ''; }
+function itemPicHtml(it, ids) {
+  var src = itemImg(it); if (!src) return '';
+  return '<div class="it-pic' + (it.showImg ? ' on' : '') + '">' +
+    (it.showImg ? '<button class="it-img" title="View larger" onclick="viewDrillImage(\'' + it.drillId + '\')"><img src="' + esc(src) + '" alt="Diagram for ' + esc(it.name) + '"></button>' : '') +
+    '<label class="pic-tg">' + (it.showImg ? '' : '<img src="' + esc(src) + '" alt="">') + '<input type="checkbox"' + (it.showImg ? ' checked' : '') + ' onchange="setItemImg(' + ids + ',this.checked)"> Show diagram on the practice plan</label></div>';
+}
+function setItemImg(bid, iid, on) { var b = findBlock(bid); var it = b.items.filter(function (i) { return i.id === iid; })[0]; if (!it) return; it.showImg = !!on; Store.setDoc('draft', S.plan).catch(function () {}); renderPlan(); }
+function viewDrillImage(id) {
+  var d = drillById(id), src = d && imgSrc(d.image); if (!src) return;
+  $('ivTitle').textContent = d.name; $('ivImg').src = src; $('ivImg').alt = 'Diagram for ' + d.name;
+  $('ivDetails').textContent = d.details || '';
+  openModal('imgModal');
 }
 function wireDrag() {
   var dragId = null;
@@ -363,6 +383,7 @@ function openDrillEditor(id) {
   var startArea = d ? d.area : (LIB.area && areas($('dPhase').value).indexOf(LIB.area) >= 0 ? LIB.area : '');
   phaseChanged(startArea);
   $('dName').value = d ? d.name : ''; $('dDetails').value = d ? d.details : ''; $('dLink').value = d ? d.link : '';
+  setEditImg(d ? d.image || '' : '');
   $('dDelete').style.display = d ? '' : 'none'; $('dDelete').textContent = d && d.builtin ? 'Hide drill' : 'Delete drill';
   $('dReset').style.display = d && d.builtin && d.edited ? '' : 'none';
   $('dFill').style.display = IN_CLAUDE ? '' : 'none';
@@ -385,7 +406,35 @@ function setAreaOptions(list, cur) {
 function areaChanged() { var v = $('dAreaSel').value, inp = $('dArea'); if (v === '__new') { inp.value = ''; inp.style.display = ''; inp.focus(); } else { inp.value = v; inp.style.display = 'none'; } }
 function drillForm() {
   return { phase: $('dPhase').value === '__new' ? $('dPhaseNew').value.trim() : $('dPhase').value, area: $('dArea').value.trim(),
-    name: $('dName').value.trim(), details: $('dDetails').value.trim(), link: $('dLink').value.trim() };
+    name: $('dName').value.trim(), details: $('dDetails').value.trim(), link: $('dLink').value.trim(), image: S.editImg || '' };
+}
+/* Drill picture in the editor: upload, drop or paste */
+function setEditImg(v) {
+  S.editImg = v || ''; var src = imgSrc(S.editImg);
+  $('dImgPrev').innerHTML = src ? '<img src="' + esc(src) + '" alt="Drill diagram">' : '<span>No picture yet.<br>Drop or paste an image here, or choose a file.</span>';
+  $('dImgBox').classList.toggle('has', !!src);
+  $('dImgPick').textContent = src ? 'Replace picture' : 'Choose picture';
+  $('dImgDel').style.display = src ? '' : 'none';
+}
+function takeDrillImage(file) {
+  if (!file) return;
+  $('dImgPrev').innerHTML = '<span>Loading picture…</span>';
+  prepareDrillImage(file).then(function (url) {
+    if (url.length > 1500000) throw new Error('That picture is too large. Try a smaller image or a screenshot.');
+    setEditImg(url);
+  }).catch(function (err) { setEditImg(S.editImg); toast(err.message, true); });
+}
+function wireDrillImage() {
+  var box = $('dImgBox');
+  $('dImgIn').addEventListener('change', function () { takeDrillImage(this.files[0]); this.value = ''; });
+  box.addEventListener('dragover', function (e) { e.preventDefault(); box.classList.add('drag'); });
+  box.addEventListener('dragleave', function () { box.classList.remove('drag'); });
+  box.addEventListener('drop', function (e) { e.preventDefault(); box.classList.remove('drag'); takeDrillImage(e.dataTransfer.files[0]); });
+  document.addEventListener('paste', function (e) {
+    if (!$('drillModal').classList.contains('open')) return;
+    var f = Array.prototype.filter.call((e.clipboardData && e.clipboardData.files) || [], function (x) { return /^image\//.test(x.type); })[0];
+    if (f) { e.preventDefault(); takeDrillImage(f); }
+  });
 }
 function saveDrill() {
   var f = drillForm(), e = S.editing;
@@ -530,7 +579,7 @@ function planDoc() {
     'td.tm{width:62pt;text-align:center;background:#f2f4f7;font-size:10pt}td.tm span{color:#666;font-size:9pt}td.ck{width:16pt}' +
     'tr.break td{background:#eef6f0}tr.stations td.tm{background:' + mid + '}.bt{font-size:8.5pt;text-transform:uppercase;letter-spacing:.6px;color:' + B.p + ';font-weight:bold;margin-bottom:3px}' +
     '.bk{font-weight:bold;color:#1f7a4d}.rot{font-size:9pt;color:#555;margin-bottom:4px}.it{margin:2px 0 6px}.nm{font-weight:bold;font-size:11pt}.dt{font-size:9.5pt;color:#333;margin-top:1px}' +
-    '.nt{font-size:9.5pt;color:#b26a00;margin-top:2px}.lk{font-size:8pt;color:#1e3354;word-break:break-all}' +
+    '.nt{font-size:9.5pt;color:#b26a00;margin-top:2px}.lk{font-size:8pt;color:#1e3354;word-break:break-all}.im{margin-top:4pt}.im img{display:block;max-width:3.4in;max-height:3.4in;width:auto;height:auto;border:1px solid #d5dae1;border-radius:4pt}table.st .im img{max-width:100%;max-height:2.4in}' +
     'table.st{width:100%;table-layout:fixed}table.st td{border:1px solid ' + line + ';background:' + tint + ';padding:5px 6px;vertical-align:top}.sl{font-size:8.5pt;font-weight:bold;text-transform:uppercase;margin-bottom:2px}';
   var body = Doc.header('Practice plan', p.title || 'Practice', meta) +
     (rules.length ? '<table class="sd"><tr><td class="sl">' + esc(st.title || 'Our Standard') + '</td>' + rules.map(function (r, i) { return '<td><table class="pl"><tr><td class="pn"><span class="nb">' + (i + 1) + '</span></td><td>' + esc(r) + '</td></tr></table></td>'; }).join('') + '</tr></table>' : '') +
@@ -542,7 +591,9 @@ function itemDoc(it, compact) {
   var link = safeUrl(it.link);
   return '<div class="it"><div class="nm">' + esc(it.name) + (!compact && it.coach ? ' <span style="font-weight:normal;color:#666;font-size:9.5pt">— Coach ' + esc(it.coach) + '</span>' : '') + '</div>' +
     (it.details ? '<div class="dt">' + esc(it.details) + '</div>' : '') + (it.notes ? '<div class="nt">▸ ' + esc(it.notes) + '</div>' : '') +
-    (link ? '<div class="lk">Video: ' + esc(link) + '</div>' : '') + '</div>';
+    (link ? '<div class="lk">Video: ' + esc(link) + '</div>' : '') +
+    (it.showImg && itemImg(it) ? '<div class="im"><img src="' + esc(itemImg(it)) + '" alt=""></div>' : '') + '</div>';
 }
 function printPlan() { if (!S.plan.blocks.length) return toast('Add some drills first', true); Doc.print(planDoc()); }
 function downloadPdf() { if (!S.plan.blocks.length) return toast('Add some drills first', true); Doc.pdf(planDoc(), $('pdfBtn')); }
+wireDrillImage();

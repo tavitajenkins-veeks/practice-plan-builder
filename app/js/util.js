@@ -40,6 +40,32 @@ function readableOnWhite(hex) { var c = hex, i = 0; while (contrast(c, '#ffffff'
 
 /* ---------- images ---------- */
 function readFileAsDataUrl(file) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(new Error('Couldn’t read that file.')); }; r.readAsDataURL(file); }); }
+/* Drill pictures/diagrams: shrink to fit 1000px and keep whichever of JPEG or PNG is smaller (PNG when the image has transparency). */
+function prepareDrillImage(file, max) {
+  max = max || 1000;
+  if (file && file.type && !/^image\//.test(file.type)) return Promise.reject(new Error('Choose an image file (PNG, JPG, …).'));
+  return readFileAsDataUrl(file).then(loadImage).then(function (img) {
+    var s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    var w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+    var px = x.getImageData(0, 0, w, h).data, alpha = false;
+    for (var i = 3; i < px.length; i += 16) if (px[i] < 250) { alpha = true; break; }
+    var png = c.toDataURL('image/png');
+    if (alpha) return png;
+    var f = document.createElement('canvas'); f.width = w; f.height = h;
+    var fx = f.getContext('2d'); fx.fillStyle = '#fff'; fx.fillRect(0, 0, w, h); fx.drawImage(c, 0, 0);
+    var jpg = f.toDataURL('image/jpeg', 0.84);
+    return jpg.length < png.length ? jpg : png;
+  });
+}
+// A drill image is either a saved picture (data URL) or a picture that ships with the app (relative path)
+function imgSrc(v) {
+  v = String(v || '');
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(v)) return v;
+  if (/^[\w][\w\/.-]*\.(png|jpe?g|gif|webp|svg)$/i.test(v) && v.indexOf('..') < 0) { try { return new URL(v, location.href).href; } catch (e) { return v; } }
+  return '';
+}
 function loadImage(src) { return new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { rej(new Error('That file isn’t an image this device can open. Try a PNG or JPG.')); }; i.src = src; }); }
 // Shrink a logo to at most `max` px on its long side; keep transparency (PNG) when it has any, else JPEG.
 function prepareLogo(file, max) {
