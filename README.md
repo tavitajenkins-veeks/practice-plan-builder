@@ -87,3 +87,11 @@ GitHub Pages is free for public repositories; a private repository needs a paid 
 
 On the hosted site each coach's team, drills, plans and roster are saved in their own browser (on that device).
 The "From a link" AI drill import only works in the Claude-hosted version.
+
+## Installing on a phone
+
+The GitHub Pages site is an installable web app (manifest + offline service worker in `app/`).
+- **iPhone (Safari):** open the site, tap **Share**, then **Add to Home Screen**.
+- **Android (Chrome):** open the site, tap the **⋮** menu, then **Install app** (or **Add to Home screen**).
+
+It opens full screen with its own icon and works offline once it has been opened online.

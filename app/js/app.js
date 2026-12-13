@@ -65,3 +65,8 @@ document.querySelectorAll('.modal-bg').forEach(function (m) {
 document.querySelectorAll('.tabs [data-v]').forEach(function (b) { b.addEventListener('click', function () { showView(b.dataset.v); }); });
 S.view = (location.hash || '').slice(1) || 'practice';
 boot();
+
+// Installable app: offline support when served from a website (not inside Claude, not from a file)
+if ('serviceWorker' in navigator && !IN_CLAUDE && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
