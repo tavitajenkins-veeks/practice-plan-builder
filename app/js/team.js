@@ -31,7 +31,7 @@ function renderHeader() {
   $('teamLogo').alt = S.logo ? (t.name || 'Team') + ' logo' : '';
   $('teamTitle').textContent = t.name || 'Your Team';
   $('teamSub').textContent = [t.level, t.season].filter(Boolean).join(' · ') || 'Practice planner & team manager';
-  document.title = (t.name ? t.name + ' · ' : '') + 'Practice Planner';
+  document.title = (t.name ? t.name + ' · ' : '') + 'The Dugout';
   var rules = (t.standard && t.standard.rules || []).filter(Boolean);
   $('standard').innerHTML = rules.length ? '<div class="std-t"><span class="disp">' + esc(t.standard.title || 'Our Standard') + '</span></div>' +
     rules.map(function (r, i) { return '<div class="pledge"><span class="n">' + (i + 1) + '</span><span class="t">' + esc(r) + '</span></div>'; }).join('') : '';
@@ -129,7 +129,7 @@ function tfPreview() {
 /* ---------- first-run wizard ---------- */
 var WZ = { step: 0 };
 var WZ_STEPS = [
-  { key: 'basics', title: 'Set up your team', sub: 'This takes about a minute. You can change anything later on the Team tab.' },
+  { key: 'basics', title: 'Welcome to The Dugout', sub: 'Let’s set up your team. It takes about a minute, and you can change anything later on the Team tab.' },
   { key: 'brand', title: 'Logo & team colors', sub: 'Your logo and colors appear across the app and on every PDF you print.' },
   { key: 'coaches', title: 'Coaches', sub: 'Coach names fill in automatically on practice plans and lineup cards.' },
   { key: 'rules', title: 'Team rules (optional)', sub: 'A few short standards your team lives by.' },
@@ -145,7 +145,7 @@ function renderWizard() {
     body = '<label class="check big"><input type="checkbox" ' + (TF.starter ? 'checked' : '') + ' onchange="TF.starter=this.checked"> <span><b>Include the starter library</b><br><span class="hint">' + STARTER_DRILLS.length + ' drills: warm-ups, throwing, fielding, hitting, pitching, catching, baserunning and team drills. Edit or hide any of them.</span></span></label>' +
       '<div class="hint" style="margin-top:12px">Have drills in a spreadsheet? After setup, go to <b>Team › Drill library › Import drills</b> and paste them in.</div>';
   } else body = '<div data-tf="' + s.key + '">' + TF_SECTIONS[s.key]() + '</div>';
-  $('wzBody').innerHTML = '<div class="wz-steps">' + WZ_STEPS.map(function (x, i) { return '<i class="' + (i < WZ.step ? 'done' : i === WZ.step ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+  $('wzBody').innerHTML = '<div class="wz-brand"><svg><use href="#i-ball"/></svg>The Dugout<span>Step ' + (WZ.step + 1) + ' of ' + WZ_STEPS.length + '</span></div><div class="wz-steps">' + WZ_STEPS.map(function (x, i) { return '<i class="' + (i < WZ.step ? 'done' : i === WZ.step ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
     '<h2 class="disp">' + esc(s.title) + '</h2><p class="hint">' + esc(s.sub) + '</p>' + body;
   $('wzBack').style.visibility = WZ.step ? 'visible' : 'hidden';
   $('wzNext').textContent = WZ.step === WZ_STEPS.length - 1 ? 'Create team' : 'Next';

@@ -1,4 +1,4 @@
-# Practice Plan Builder
+# The Dugout (Practice Plan Builder)
 
 This repository holds two versions of the app:
 

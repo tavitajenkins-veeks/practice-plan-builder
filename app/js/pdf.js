@@ -10,7 +10,7 @@ var Doc = (function () {
       'table.hd{width:100%;background:#eceef1;border-bottom:4pt solid ' + b.p + ';margin-bottom:8pt}table.hd td{vertical-align:middle;padding:7pt 10pt;color:#2a2a2f}' +
       'td.lg{width:1%;padding-right:2pt!important}td.lg img{height:64pt;width:auto;max-width:110pt;display:block}' +
       '.kick{font-size:8.5pt;color:' + b.p + ';font-weight:bold;text-transform:uppercase;letter-spacing:.8px;margin-bottom:2pt}' +
-      'h1{font-size:21pt;line-height:1.05;margin:0 0 3pt;color:' + b.p + ';font-family:"Saira Condensed","Arial Narrow",Helvetica,sans-serif;font-style:italic;font-weight:800}' +
+      'h1{font-size:21pt;line-height:1.05;margin:0 0 3pt;color:' + b.p + ';font-family:"Inter",Helvetica,Arial,sans-serif;font-weight:800;letter-spacing:-.02em}' +
       '.pmeta{font-size:9.5pt;color:#4a4f57}' +
       'td.hr{text-align:right;font-size:9pt;color:#4a4f57;white-space:nowrap}' +
       '.tint{background:' + tint + '}.bline{border-color:' + line + '}' +
@@ -20,7 +20,7 @@ var Doc = (function () {
     return '<table class="hd"><tr><td class="lg"><img src="' + esc(logoSrc()) + '" alt=""></td><td><div class="kick">' + esc(kicker) + '</div><h1>' + esc(title) + '</h1>' +
       (meta ? '<div class="pmeta">' + meta + '</div>' : '') + '</td>' + (right ? '<td class="hr">' + right + '</td>' : '') + '</tr></table>';
   }
-  function footer(txt) { return '<div class="ft">' + esc((S.team && S.team.name) || '') + (txt ? ' · ' + esc(txt) : '') + '</div>'; }
+  function footer(txt) { return '<div class="ft">' + esc((S.team && S.team.name) || '') + (txt ? ' · ' + esc(txt) : '') + '<span style="float:right">Made with The Dugout</span></div>'; }
 
   function preview(doc, note) {
     $('pvTitle').textContent = doc.title || 'Preview';

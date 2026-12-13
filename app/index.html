@@ -9,30 +9,38 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Practice">
+<meta name="apple-mobile-web-app-title" content="The Dugout">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>Practice Planner</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:ital,wght@0,600;0,800;1,800&display=swap" rel="stylesheet">
+<title>The Dugout</title>
+<meta name="claude:search" content="The Dugout is a baseball coaching app for planning practices from a drill library, keeping a team roster and setting game lineups with fair bench rotation. Coaches build timed practice plans, print lineup cards and export PDFs. Clean white cards in the team's own colors with an icon tab bar. Also known as a practice planner, lineup card maker or team manager.">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><circle cx="12" cy="12" r="8.2" fill="#fff"/><path d="M7.2 5.6c1.9 1.7 2.9 3.9 2.9 6.4s-1 4.7-2.9 6.4M16.8 5.6c-1.9 1.7-2.9 3.9-2.9 6.4s1 4.7 2.9 6.4" fill="none" stroke="#d62828" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.4 1.3"/></symbol>
+  <symbol id="i-practice" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.2V3h6v1.2M8.5 10h7M8.5 13.5h7M8.5 17h4"/></g></symbol>
+  <symbol id="i-roster" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9" r="2.5"/><path d="M16 14.3c2.4-.2 4.1 1.3 4.6 4.2"/></g></symbol>
+  <symbol id="i-games" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/><path d="M12 9.2 14.8 12 12 14.8 9.2 12Z" fill="currentColor"/></g></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 5.8v5.4c0 4.4-2.9 7.7-7 9.3-4.1-1.6-7-4.9-7-9.3V5.8Z"/><path d="m9 12 2 2 4-4"/></g></symbol>
+</svg>
 
 <header class="top">
   <div class="hrow">
     <img class="badge" id="teamLogo" alt="">
     <div class="hname">
-      <h1 id="teamTitle">Practice Planner</h1>
+      <h1 id="teamTitle">The Dugout</h1>
       <div class="sub" id="teamSub"></div>
     </div>
     <div class="spacer"></div>
     <div class="sync" id="sync"></div>
+    <div class="appmark" title="The Dugout"><svg><use href="#i-ball"/></svg><span>The Dugout</span></div>
   </div>
-  <nav class="tabs" role="tablist">
-    <button data-v="practice" role="tab">Practice</button>
-    <button data-v="roster" role="tab">Roster</button>
-    <button data-v="games" role="tab">Games</button>
-    <button data-v="team" role="tab">Team</button>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button data-v="practice" role="tab"><svg><use href="#i-practice"/></svg><span>Practice</span></button>
+    <button data-v="roster" role="tab"><svg><use href="#i-roster"/></svg><span>Roster</span></button>
+    <button data-v="games" role="tab"><svg><use href="#i-games"/></svg><span>Games</span></button>
+    <button data-v="team" role="tab"><svg><use href="#i-team"/></svg><span>Team</span></button>
   </nav>
 </header>
 
@@ -246,7 +254,7 @@
   <div class="mf"><button id="cfCancel">Cancel</button><button id="cfOk" class="primary">OK</button></div>
 </div></div>
 
-<div class="loading on" id="loading"><span class="spin"></span> Loading your team…</div>
+<div class="loading on" id="loading"><svg class="ld-ball"><use href="#i-ball"/></svg> Loading The Dugout…</div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="printArea"></div>
 

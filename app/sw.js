@@ -1,9 +1,9 @@
 /* Offline support for the installed app. Pages and code: network first (so updates show up), cached copy when offline. */
-var CACHE = 'ppb-v1';
+var CACHE = 'dugout-v2';
 var SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/util.js', 'js/store.js', 'js/starter-drills.js', 'js/pdf.js', 'js/team.js', 'js/practice.js',
   'js/roster.js', 'js/roster-import.js', 'js/games.js', 'js/app.js', 'vendor/html2pdf.bundle.min.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'fonts/inter-var-latin.woff2'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
