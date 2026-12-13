@@ -1,5 +1,6 @@
 # Publishes the app/ folder as a website with GitHub Pages on every push to main.
-# One-time setup: repo Settings > Pages > Build and deployment > Source: "GitHub Actions".
+# One-time setup: repo Settings > Pages > Build and deployment > Source: "GitHub Actions" (done).
+# To redeploy by hand: Actions tab > "Deploy app to GitHub Pages" > Run workflow.
 name: Deploy app to GitHub Pages
 
 on:
