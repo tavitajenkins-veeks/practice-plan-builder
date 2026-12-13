@@ -348,9 +348,9 @@ function openDrillEditor(id) {
   $('dmTitle').textContent = d ? 'Edit drill' : 'New drill';
   var ps = phases();
   $('dPhase').innerHTML = ps.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '<option value="__new">+ New phase…</option>';
-  $('dPhase').value = d ? d.phase : ($('fPhase').value || ps[ps.length - 1] || '__new');
+  $('dPhase').value = d ? d.phase : ((ps.indexOf(LIB.phase) >= 0 && LIB.phase) || ps[ps.length - 1] || '__new');
   $('dPhaseNew').value = '';
-  var startArea = d ? d.area : (areas($('dPhase').value).indexOf($('fArea').value) >= 0 ? $('fArea').value : '');
+  var startArea = d ? d.area : (LIB.area && areas($('dPhase').value).indexOf(LIB.area) >= 0 ? LIB.area : '');
   phaseChanged(startArea);
   $('dName').value = d ? d.name : ''; $('dDetails').value = d ? d.details : ''; $('dLink').value = d ? d.link : '';
   $('dDelete').style.display = d ? '' : 'none'; $('dDelete').textContent = d && d.builtin ? 'Hide drill' : 'Delete drill';
