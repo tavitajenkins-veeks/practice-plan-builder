@@ -144,6 +144,16 @@ function removeDrill(d) {
     .catch(function (e) { toast(e.message, true); });
 }
 
+/* Summary of the practice plan, shown above the drill library */
+function renderPlanBar() {
+  var el = $('planBar'); if (!el || !S.plan) return;
+  var n = 0; S.plan.blocks.forEach(function (b) { n += b.items.length; });
+  var sel = findBlock(S.selBlock), tot = totalMinutes(), tgt = +S.plan.target || 60;
+  el.innerHTML = '<div class="pb-main"><b>' + esc(S.plan.title || 'Practice') + '</b><span>' + n + ' drill' + (n === 1 ? '' : 's') + ' · ' + tot + ' / ' + tgt + ' min</span></div>' +
+    (sel && sel.kind === 'stations' ? '<div class="pb-sel">Adding to <b>' + esc(sel.label || 'Station rotation') + '</b> (' + sel.items.length + ' station' + (sel.items.length === 1 ? '' : 's') + ')<button class="ghost" onclick="S.selBlock=null;renderPlan();renderPlanBar()">Done</button></div>' : '<div class="pb-hint">Tap <b>+</b> to add a drill to your practice</div>') +
+    '<button class="primary" onclick="showView(\'practice\')">View practice →</button>';
+}
+
 /* ---------- plan ---------- */
 function coachNames() { return ((S.team && S.team.coaches) || []).map(function (c) { return c.name; }).filter(Boolean); }
 function blankPlan() {
@@ -189,7 +199,7 @@ function addCustom() { S.plan.blocks.push({ id: uid(), kind: 'single', label: ''
 function addStations() {
   var b = { id: uid(), kind: 'stations', label: 'Skill Stations', minutes: 12, rotations: 3, items: [] };
   S.plan.blocks.push(b); S.selBlock = b.id; changed();
-  toast('Station rotation added — now tap + on drills to fill the stations');
+  showView('drills'); toast('Station rotation added. Tap + on drills to fill the stations');
 }
 function quickTemplate() {
   (S.plan.blocks.length ? confirmBox('Replace the current plan with an auto-filled 1-hour practice?', 'Replace') : Promise.resolve(true)).then(function (ok) {
@@ -223,7 +233,7 @@ function delBlock(id) { S.plan.blocks = S.plan.blocks.filter(function (b) { retu
 function delItem(bid, iid) { var b = findBlock(bid); b.items = b.items.filter(function (i) { return i.id !== iid; }); if (!b.items.length && b.kind === 'single') return delBlock(bid); changed(); }
 function moveBlock(id, dir) { var a = S.plan.blocks, i = a.findIndex(function (b) { return b.id === id; }), j = i + dir; if (j < 0 || j >= a.length) return; var t = a[i]; a[i] = a[j]; a[j] = t; changed(); }
 function toStations(id) { var b = findBlock(id); b.kind = 'stations'; b.rotations = Math.max(2, b.items.length); b.label = b.label || 'Skill Stations'; S.selBlock = id; changed(); }
-function changed() { persist(); renderPlan(); renderLibrary(); }
+function changed() { persist(); renderPlan(); renderLibrary(); renderPlanBar(); }
 
 function renderMeta() {
   var p = S.plan;
@@ -248,7 +258,7 @@ function renderPlan() {
   renderMeta(); renderTotals();
   var p = S.plan, acc = 0;
   if (!p.blocks.length) {
-    $('blocks').innerHTML = '<div class="empty-plan"><img src="' + esc(logoSrc()) + '" alt=""><b>Build your practice</b><br>Tap <b>+</b> on drills in the library, add a station rotation,<br>or use <b>⚡ Auto-fill 1-hr practice</b> to start from a template.</div>';
+    $('blocks').innerHTML = '<div class="empty-plan"><img src="' + esc(logoSrc()) + '" alt=""><b>Build your practice</b><br>Pick drills from the <b>Drills</b> tab, add a station rotation,<br>or use <b>⚡ Auto-fill 1-hr practice</b> to start from a template.<div class="empty-acts"><button class="primary" onclick="showView(\'drills\')">Browse drills</button><button onclick="quickTemplate()">⚡ Auto-fill 1-hr practice</button></div></div>';
     return;
   }
   $('blocks').innerHTML = p.blocks.map(function (b) {
@@ -263,7 +273,7 @@ function renderPlan() {
         '<div class="mins"><input type="number" min="1" value="' + b.minutes + '" oninput="setB(' + bid + ',\'minutes\',this.value)"> min ×' +
         '<input type="number" min="1" value="' + b.rotations + '" oninput="setB(' + bid + ',\'rotations\',this.value)"> rotations</div>' + ctrls + '</div>';
       body = b.items.map(function (it, i) { return itemHtml(b, it, 'Station ' + String.fromCharCode(65 + i)); }).join('') +
-        '<div class="slot" onclick="S.selBlock=' + bid + ';renderPlan()">' + (S.selBlock === b.id ? '<b>Selected</b> — tap <b>+</b> on a library drill to add a station' : 'Tap here, then <b>+</b> on library drills to add stations') + '</div>';
+        '<button class="slot" onclick="S.selBlock=' + bid + ';showView(\'drills\')">+ Add stations from the drill library</button>';
     } else {
       head = '<div class="brow"><div class="ttl"><input placeholder="' + esc(b.items[0] ? ((b.items[0].phase ? b.items[0].phase + ' · ' : '') + (b.items[0].area || '')) : 'Block label') + '" value="' + esc(b.label) + '" oninput="setB(' + bid + ',\'label\',this.value)"></div>' +
         '<div class="mins"><input type="number" min="0" value="' + b.minutes + '" oninput="setB(' + bid + ',\'minutes\',this.value)"> min</div>' +

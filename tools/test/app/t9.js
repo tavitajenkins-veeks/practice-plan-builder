@@ -1,6 +1,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:900}});const e=[];p.on('pageerror',x=>e.push(x.message));p.on('console',m=>{if(m.type()==='error')e.push(m.text())});
 await p.goto('file:///home/user/practice-plan-builder/app/index.html');await p.waitForTimeout(800);await p.fill('#wzBody input >> nth=0','T');for(let i=0;i<5;i++){await p.click('#wzNext');await p.waitForTimeout(120);}
+await p.waitForTimeout(400);await p.click('.tabs [data-v=drills]');await p.waitForTimeout(300);
 const open=()=>p.evaluate(()=>document.getElementById('drillModal').classList.contains('open'));
 // 1: no filter
 await p.click('text=+ New drill');await p.waitForTimeout(200);console.log('no filter: open',await open(),await p.inputValue('#dPhase'));
@@ -13,5 +14,5 @@ await p.fill('#dName','Soft Toss Ladder');await p.click('#dSave');await p.waitFo
 console.log('saved2', await p.evaluate(()=>S.drills.filter(d=>!d.builtin).map(d=>d.name+'|'+d.phase+'|'+d.area)), 'visible', await p.locator('#libList .drill:has-text("Soft Toss Ladder")').count());
 // 3: edit existing
 await p.click('#libList .drill >> nth=0 >> button[title=Edit]');await p.waitForTimeout(200);console.log('edit open',await open());await p.click('#drillModal .mf button:has-text("Cancel")').catch(()=>{});
-await p.reload();await p.waitForTimeout(900);console.log('after reload',await p.evaluate(()=>S.drills.filter(d=>!d.builtin).length));
+await p.reload();await p.waitForTimeout(900);await p.click('.tabs [data-v=drills]');await p.waitForTimeout(300);console.log('after reload',await p.evaluate(()=>S.drills.filter(d=>!d.builtin).length));
 console.log('errors',e);await b.close();})();

@@ -6,6 +6,7 @@ const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push('pagee
 await p.goto(APP); await p.waitForTimeout(800);
 await p.fill('#wzBody input >> nth=0','Eastside Eagles');
 for (let i=0;i<5;i++){ await p.click('#wzNext'); await p.waitForTimeout(150); }
+await p.waitForTimeout(400);await p.click('.tabs [data-v=drills]');await p.waitForTimeout(300);
 await p.waitForTimeout(500);
 const cnt=async()=>p.evaluate(()=>[document.querySelectorAll('#libList .drill').length, document.querySelector('.lib-status').textContent]);
 console.log('tabs', await p.$$eval('.ptab',e=>e.map(x=>x.textContent)), await cnt());
@@ -22,7 +23,7 @@ await p.click('#qClear'); console.log('cleared', await cnt());
 await p.click('.lib-status a:has-text("Collapse all")'); console.log('collapsed', await cnt(), await p.$$eval('.grp-h',e=>e.length));
 await p.click('.grp-h >> nth=3'); console.log('opened one', await cnt());
 await p.screenshot({path:D+'4-collapsed.png'});
-await p.reload(); await p.waitForTimeout(1000);
+await p.reload(); await p.waitForTimeout(1000);await p.click('.tabs [data-v=drills]');await p.waitForTimeout(300);
 console.log('after reload favs', await p.evaluate(()=>S.favs.length), await cnt());
 await p.setViewportSize({width:390,height:844}); await p.waitForTimeout(200); await p.screenshot({path:D+'5-mobile.png'});
 console.log('errors',errs); await b.close();

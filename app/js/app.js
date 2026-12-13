@@ -5,7 +5,7 @@ var S = {
   plan: null, selBlock: null, editing: null, drafts: [],
   view: 'practice', ready: {}
 };
-var VIEWS = ['practice', 'roster', 'games', 'team'];
+var VIEWS = ['practice', 'drills', 'roster', 'games', 'team'];
 
 function showView(v) {
   if (VIEWS.indexOf(v) < 0) v = 'practice';
@@ -14,6 +14,7 @@ function showView(v) {
     $('view-' + x).classList.toggle('on', x === v);
     var t = document.querySelector('.tabs [data-v="' + x + '"]'); if (t) { t.classList.toggle('on', x === v); t.setAttribute('aria-selected', x === v ? 'true' : 'false'); }
   });
+  if (v === 'drills') { renderFilters(); renderLibrary(); renderPlanBar(); }
   if (v === 'roster') renderRoster();
   if (v === 'games') { renderGames(); S.ready.games = true; }
   if (v === 'team') renderTeamView();

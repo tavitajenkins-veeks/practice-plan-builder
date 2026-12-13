@@ -123,7 +123,7 @@ main.practice{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:18p
 .drill .acts a{padding:4px 6px;text-decoration:none}
 .add-btn{background:var(--brand-tint);border-color:transparent;color:var(--brand);font-weight:800;padding:4px 10px}
 .add-btn:hover{background:var(--brand);color:#fff}
-.in-plan{font-size:11px;color:var(--green);font-weight:600}
+.in-plan{white-space:nowrap;font-size:11px;color:var(--green);font-weight:600}
 .mine{font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-tint);border-radius:99px;padding:0 6px;vertical-align:1px}
 .meta{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;padding:14px}
 .meta .wide{grid-column:span 2}.meta .full{grid-column:1/-1}
@@ -459,18 +459,70 @@ table.grid td{border-bottom-color:#eef1f5}
 .pv-head b{font:750 17px/1.2 "Inter",sans-serif;letter-spacing:-.02em;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+/* slim one-row header with the tabs inside it */
+header.top{padding:8px 20px}
+.hrow{gap:12px;min-height:48px}
+header.top .badge{height:40px;max-width:90px}
+header.top .badge.has-logo{height:48px;max-width:150px}
+.hname{flex:0 1 auto;max-width:240px}
+header.top h1{font-size:16px;line-height:1.2}
+header.top .sub{font-size:12px;margin-top:0}
+.tabs{flex:1;justify-content:center;margin:0;gap:2px}
+.tabs button{border:0;border-radius:10px;padding:8px 12px;font-size:14px}
+.tabs button:hover{background:var(--soft);color:var(--ink)}
+.tabs button.on{background:var(--brand-tint);color:var(--brand);border:0}
+.sync{font-size:12px}
+@media (max-width:1180px){.appmark span{display:none}.appmark{margin-left:4px;padding-left:12px}}
+@media (max-width:1020px) and (min-width:701px){header.top .sub,.sync span:last-child{display:none}.tabs button{padding:8px 9px}}
+
+/* practice tab: just the schedule */
+main.practice{grid-template-columns:minmax(0,1fr);max-width:1000px;margin:0 auto}
+.slot{display:block;width:100%;text-align:left;font-weight:600;color:var(--brand);background:transparent;border:1.5px dashed var(--brand-line);border-radius:10px;padding:10px 12px;box-shadow:none}
+.slot:hover{background:var(--brand-tint)}
+
+/* drills tab: library fills the screen, plan summary on top */
+main.drills{max-width:1240px;margin:0 auto;padding:16px 24px 20px;display:flex;flex-direction:column;gap:12px;height:calc(100vh - var(--hdr,65px))}
+main.drills #library{position:static;top:auto;height:auto;flex:1;min-height:0}
+.planbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid rgba(16,24,40,.07);border-radius:14px;box-shadow:var(--shadow);padding:10px 12px 10px 16px;flex:none}
+.pb-main{display:flex;flex-direction:column;min-width:0}
+.pb-main b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-main span{font-size:12.5px;color:var(--muted)}
+.pb-hint{flex:1;font-size:13px;color:var(--muted)}
+.pb-sel{flex:1;display:flex;align-items:center;gap:8px;font-size:13px;background:var(--brand-tint);color:var(--brand-dark);border-radius:10px;padding:6px 6px 6px 12px}
+.pb-sel .ghost{margin-left:auto;color:var(--brand);font-weight:700}
+@media (min-width:900px){
+  main.drills .filters{grid-template-columns:minmax(240px,360px) minmax(0,1fr);align-items:center}
+  main.drills .filters .ptabs{justify-self:start}
+  main.drills .filters .achips,main.drills .filters .qfs{grid-column:1/-1}
+  main.drills .grp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+  main.drills .grp-h{grid-column:1/-1}
+}
+
 /* phones: compact header, bottom tab bar */
 @media (max-width:700px){
-  header.top{padding:10px 16px}
-  .appmark{margin-left:10px;padding-left:10px}
+  header.top{padding:8px 14px}
+  .hrow{min-height:40px;gap:10px}
+  header.top .badge{height:34px}
+  header.top .badge.has-logo{height:40px;max-width:120px}
+  .hname{flex:1;max-width:none}
+  header.top h1{font-size:15px}
+  header.top .sub{display:none}
+  .appmark{margin-left:4px;padding-left:10px}
   .appmark span{display:none}
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(16,24,40,.06);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-  .tabs button{flex-direction:column;justify-content:center;gap:3px;min-height:54px;padding:6px 4px;border:0;border-radius:12px;font-size:11.5px}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;flex:none;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(16,24,40,.06);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  .tabs button{flex-direction:column;justify-content:center;gap:3px;min-height:54px;padding:6px 2px;border:0;border-radius:12px;font-size:11px}
   .tabs button svg{width:22px;height:22px}
   .tabs button.on{background:var(--brand-tint);border:0}
   body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
   #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
   main.practice{padding:14px 14px 24px}
+  main.drills{padding:10px 10px 12px;gap:8px;height:calc(100dvh - var(--hdr,57px) - 78px - env(safe-area-inset-bottom))}
+  .pb-hint{display:none}
+  #library .panel-h h2{display:none}
+  #library .panel-h{padding:10px 12px}
+  #library .panel-h button{flex:1;justify-content:center}
+  .planbar{padding:8px 8px 8px 12px;gap:8px}
+  .planbar .primary{margin-left:auto;padding:8px 10px}
   .std{padding:14px 14px 0}
   input,select,textarea{font-size:16px}
   select{padding-left:9px;padding-right:4px}

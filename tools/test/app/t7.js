@@ -1,6 +1,7 @@
 const {chromium}=require('playwright');const D=__dirname+'/';
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:900}});const e=[];p.on('pageerror',x=>e.push(x.message));
 await p.goto('file:///home/user/practice-plan-builder/app/index.html');await p.waitForTimeout(800);await p.fill('#wzBody input >> nth=0','Eastside Eagles');for(let i=0;i<5;i++){await p.click('#wzNext');await p.waitForTimeout(120);}
+await p.waitForTimeout(400);await p.click('.tabs [data-v=drills]');await p.waitForTimeout(300);
 await p.waitForTimeout(400);
 const st=()=>p.evaluate(()=>{const l=document.getElementById('libList');return {filtersTop:document.querySelector('#library .filters').getBoundingClientRect().top|0, listH:l.clientHeight, scroll:l.scrollTop|0}});
 console.log('top',await st());
