@@ -1,8 +1,8 @@
 /* Offline support for the installed app. Pages and code: network first (so updates show up), cached copy when offline. */
-var CACHE = 'dugout-v3';
+var CACHE = 'dugout-v4';
 var SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/util.js', 'js/store.js', 'js/starter-drills.js', 'js/pdf.js', 'js/team.js', 'js/practice.js',
-  'js/roster.js', 'js/roster-import.js', 'js/games.js', 'js/app.js', 'vendor/html2pdf.bundle.min.js',
+  'js/roster.js', 'js/roster-import.js', 'js/games.js', 'js/diagram.js', 'designer.html', 'js/app.js', 'vendor/html2pdf.bundle.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'fonts/inter-var-latin.woff2', 'images/double-play-feed.jpg'];
 
 self.addEventListener('install', function (e) {

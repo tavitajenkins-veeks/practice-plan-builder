@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baseball drill designer</title>
+<meta name="claude:search" content="An interactive baseball drill designer. Place players, base runners, coaches, balls, cones, buckets and equipment such as batting tees, L-screens, pitching machines, nets, ladders, hurdles and target zones on a top-down baseball, youth, softball, open-grass, batting-cage, bullpen or blank field that can go full screen and zoom, draw run paths, throws, rolled or hit ground balls and tossed or hit fly balls, add text notes, then export the diagram as a PNG image. Works like a coach's whiteboard or play diagram tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1410);--ink:light-dark(#13201a,#e8efe9);--mute:light-dark(#5b6b61,#9db0a3);--card:light-dark(#eff4f0,#172019);--line:light-dark(#d3ddd5,#2b3a30);--red:#d6312b;--grass:#2f7a3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h2{font:700 15px/1.2 Barlow,sans-serif;margin:0 0 8px;color:var(--mute)}
+.chip{min-height:44px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.red{background:var(--red);border-color:var(--red);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--grass);color:#fff}
+header .in{max-width:1240px;margin:auto;padding:10px 16px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.lab{font:700 13px Barlow,sans-serif;opacity:.8;grid-column:1;grid-row:1}
+.hact{grid-column:2;grid-row:1}
+#title{grid-column:1/-1;grid-row:2}
+@media(min-width:700px){.hact{grid-row:1/3;align-self:end}#title{grid-column:1}}
+#title{background:transparent;border:0;border-bottom:2px solid rgba(255,255,255,.3);color:#fff;font:700 clamp(28px,5vw,40px)/1.1 "Barlow Condensed",sans-serif;padding:0 0 2px;width:100%}
+#title::placeholder{color:rgba(255,255,255,.6)}
+#title:focus{border-bottom-color:#fff;outline:0}
+.hact{display:flex;gap:6px;align-items:center}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-size:20px;display:grid;place-items:center;padding:0}
+header #export{background:#fff;color:#1f5a2a;border-color:#fff;font-weight:700}
+header #toDrill{background:#ffd23f;color:#13201a;border-color:#ffd23f;font-weight:700}
+body.embedded header .in{padding:8px 16px}
+body.embedded #title{font-size:clamp(22px,4vw,30px)}
+body.embedded .lab{display:none}
+@media(max-width:560px){body.embedded header #export{display:none}}
+</style>
+<header><div class="in">
+  <small class="lab">Drill designer</small>
+  <input id="title" aria-label="Drill name" placeholder="Name this drill">
+  <div class="hact">
+    <button class="ib" id="undo" aria-label="Undo" title="Undo">↶</button>
+    <button class="ib" id="redo" aria-label="Redo" title="Redo">↷</button>
+    <button class="chip" id="toDrill" hidden>＋ Add to drill</button>
+    <button class="chip" id="export">Export image</button>
+  </div>
+</div></header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:12px 16px 48px;display:grid;gap:20px}
+@media(min-width:980px){main{grid-template-columns:minmax(0,1fr) 360px;align-items:start}aside{position:sticky;top:12px}}
+.chip.ink{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+aside{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 18px;display:grid;gap:16px}
+aside .chip,aside .pk-btn,aside #notes{background:var(--bg)}
+aside h2{margin:0 0 8px}
+aside h2 .sub{font-weight:400}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;margin-top:8px}
+.tabs button{min-height:44px;border:0;border-radius:9px;background:none;font-weight:700;font-size:15px;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabp{display:grid;gap:20px}.tabp[hidden]{display:none}
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pgrid .chip{width:100%;justify-content:flex-start;font-size:14px;padding:0 10px}
+.pgrid svg{width:34px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:8px}
+.seg .chip{border:0;border-radius:0;justify-content:center}
+#insp.empty{background:none;border-color:transparent;padding:2px 2px 0;min-height:0}
+#insp.empty .hint{font-size:14px;margin:0}
+#cv{width:100%;aspect-ratio:10/9;display:block;border-radius:14px;touch-action:none;background:#2f7a3a;user-select:none;-webkit-user-select:none}
+#insp{margin-top:10px;min-height:56px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;gap:10px}
+#insp .hint{margin:4px 0;color:var(--mute)}
+#insp label{font-size:14px;font-weight:600;color:var(--mute);display:grid;gap:4px}
+#insp input[type=text]{font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);min-height:44px;width:100%}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid var(--line);padding:0}
+.sw.on{border-color:var(--red);box-shadow:0 0 0 2px var(--bg) inset}
+.chip.sm{min-height:40px;padding:0 10px;font-size:14px}
+aside section{display:grid;gap:0}
+.pt svg{flex:none}
+#notes{width:100%;min-height:220px;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);resize:vertical}
+.sample{font-size:13px;color:var(--mute);margin:6px 2px 0}
+#fstop .row{flex-wrap:nowrap}
+body.fs #playRow{display:none}
+.libstat{font-size:13px;color:var(--mute);margin:6px 0 0}
+#libList{max-height:380px;overflow:auto;border-radius:10px}
+.lib-row{display:grid;gap:2px;border-top:1px solid var(--line);padding:6px 0}
+.lib-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-left:6px}
+.lib-grp{font:700 13px/1.2 Barlow,sans-serif;color:var(--mute);margin:14px 0 4px}
+select{font:inherit;font-size:16px;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+.lib-ctl select{min-height:40px;font-size:15px}
+.catl{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mute);margin-top:12px}
+.pk-h{grid-column:1/-1;margin:6px 6px 2px;font:700 12px/1.2 Barlow,sans-serif;color:var(--mute)}
+body.fs #fsbar .pk-h{color:#9db0a3}
+.lib-open{flex:1;display:grid;text-align:start;background:none;border:0;padding:6px 6px;min-height:48px;border-radius:8px}
+.lib-open:hover{background:var(--card)}
+.lib-open small{color:var(--mute);font-size:13px}
+.lib-row.cur .lib-open b{color:var(--red)}
+.pickers{display:grid;gap:6px}
+.picker{display:grid;gap:4px}
+.pk-btn{min-height:44px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px}
+.pk-c{font-weight:600;font-size:13px;color:var(--mute)}
+.picker.open .pk-btn{border-color:var(--ink)}
+.pk-list{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px}
+.picker.open .pk-list{display:grid}
+.pk-item{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:3px 6px;border:0;background:none;border-radius:7px;text-align:start;font-weight:600;font-size:14px;line-height:1.15}
+.pk-item:hover,.pk-item.on{background:var(--card)}
+.pk-item img{width:30px;height:30px;border-radius:6px;flex:none}
+body.fs #fsbar .pk-btn{background:#1b2820;border-color:#33463a;color:#e8efe9}
+body.fs #fsbar .picker.open .pk-btn{border-color:#e8efe9}
+body.fs #fsbar .pk-c{color:#9db0a3}
+body.fs #fsbar .pk-list{background:#0e1410;border-color:#33463a}
+body.fs #fsbar .pk-item{color:#e8efe9}
+body.fs #fsbar .pk-item:hover,body.fs #fsbar .pk-item.on{background:#1b2820}
+#cvwrap{position:relative}
+#fstop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.tog{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer;position:relative}
+.tog input{position:absolute;opacity:0;width:1px;height:1px}
+.trk{width:50px;height:30px;border-radius:15px;background:#8a9a90;position:relative;flex:none;transition:background .15s}
+.trk::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.tog input:checked+.trk{background:var(--red)}
+.tog input:checked+.trk::after{transform:translateX(20px)}
+.tog input:focus-visible+.trk{outline:3px solid var(--red);outline-offset:2px}
+#toolsBtn,#fsbar{display:none}
+body.fs{overflow:hidden}
+body.fs #stage{position:fixed;inset:0;z-index:8;background:#0e1410;display:flex;flex-direction:column;align-items:stretch;padding:max(6px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+body.fs #fstop{width:100%;flex:none;margin:0 0 6px;color:#fff}
+body.fs #toolsBtn{display:inline-flex;background:#1b2820;border-color:#33463a;color:#fff}
+body.fs #toolsBtn[aria-expanded=true]{background:#fff;color:#111;border-color:#fff}
+body.fs #cvwrap{flex:1 1 auto;width:100%;min-height:0}
+body.fs #cv{height:100%;aspect-ratio:auto;border-radius:10px;cursor:grab}
+body.fs .sample{display:none}
+body.fs.menu #fsbar{display:grid;gap:12px;position:absolute;top:calc(max(6px,env(safe-area-inset-top)) + 54px);right:8px;width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 80px);overflow:auto;background:#141d17;color:#e8efe9;border:1px solid #33463a;border-radius:14px;padding:12px;box-shadow:0 14px 36px rgba(0,0,0,.55);z-index:2}
+#fstools{display:grid;gap:12px}
+#fsbar h2{color:#9db0a3;margin:0 0 6px}
+body.fs #fsbar .chip{padding:0 12px;font-size:14px;background:#1b2820;border-color:#33463a;color:#e8efe9}
+body.fs #fsbar .chip.on{background:#fff;color:#111;border-color:#fff}
+body.fs #fsbar .chip.red{background:var(--red);border-color:var(--red);color:#fff}
+body.fs #fsbar .chip.ink{background:#fff;color:#111;border-color:#fff}
+body.fs #fsbar #insp{margin:0;background:#1b2820;border-color:#33463a}
+body.fs #fsbar #insp.empty{background:none;border-color:transparent;padding:0}
+body.fs #fsbar #insp .hint,body.fs #fsbar #insp label,body.fs #fsbar #insp span{color:#9db0a3}
+body.fs #fsbar input[type=text]{background:#0e1410;border-color:#33463a;color:#fff}
+@media (min-aspect-ratio:5/4){
+ body.fs #stage{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);align-items:start;gap:8px}
+ body.fs #fstop{display:contents}
+ body.fs .tog{grid-column:1;grid-row:1}
+ body.fs #toolsBtn{grid-column:3;grid-row:1}
+ body.fs #cvwrap{grid-column:2;grid-row:1;height:100%;align-self:stretch}
+}
+
+</style>
+<main>
+  <div id="stage">
+    <div id="fstop">
+      <label class="tog"><input type="checkbox" id="fsTog" role="switch"><span class="trk" aria-hidden="true"></span>Full screen</label>
+      <div class="row" id="playRow"><button class="chip ink playbtn" data-play>▶ Play drill</button><button class="chip speedbtn" data-speed>Speed 1×</button></div>
+      <button class="chip" id="toolsBtn" aria-expanded="false" aria-controls="fsbar">☰ Tools ▾</button>
+    </div>
+    <div id="fsbar" aria-label="Design tools"><div id="fstools"></div></div>
+    <div id="cvwrap"><canvas id="cv" aria-label="Baseball field drill diagram"></canvas></div>
+    <p class="sample" id="sampleNote">Sample drill loaded. Clear the field to start your own.</p>
+    <div id="insp" aria-live="polite"></div>
+  </div>
+  <aside>
+    <div class="tabs" role="tablist" aria-label="Panels">
+      <button role="tab" data-tab="build" aria-selected="true">Build</button>
+      <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
+      <button role="tab" data-tab="drills" aria-selected="false">My drills</button>
+    </div>
+    <div class="tabp" data-p="build">
+      <section><h2>Templates</h2><div class="pickers" data-tplpick></div></section>
+      <section><h2>Add to the field</h2><div class="pickers" data-picker></div></section>
+      <section><h2>Field</h2>
+        <div class="pickers" data-fieldpick style="margin-bottom:8px"></div>
+        <div class="seg"><button class="chip" data-view="full">Full field</button><button class="chip" data-view="inf">Infield</button></div>
+        <div class="row"><button class="chip" id="defense">Add full defense</button><button class="chip" id="clear">Clear field</button></div>
+      </section>
+    </div>
+    <div class="tabp" data-p="notes" hidden>
+      <section><h2>Drill notes</h2>
+        <textarea id="notes" aria-label="Drill notes" placeholder="Setup, reps, rotation, coaching points…"></textarea>
+        <p class="libstat">Printed under the diagram when you export.</p>
+      </section>
+    </div>
+    <div class="tabp" data-p="drills" hidden>
+      <section id="libSec">
+        <div class="row"><button class="chip red" id="saveLib">Save to my drills</button><button class="chip" id="newDrill">＋ New drill</button></div>
+        <label class="catl">This drill's category<select id="curCat" aria-label="Category for this drill"></select></label>
+        <p class="libstat" id="libStat"></p>
+        <div id="libList" style="margin-top:8px"></div>
+      </section>
+    </div>
+  </aside>
+</main>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:16px;z-index:9}
+#modal[hidden]{display:none}
+#modal .box{background:var(--bg);border-radius:14px;padding:14px;max-width:820px;width:100%;max-height:92vh;overflow:auto;display:grid;gap:10px}
+#modal img{width:100%;border-radius:8px;border:1px solid var(--line)}
+#modal p{margin:0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+#toast.show{opacity:1}
+</style>
+<div id="modal" hidden role="dialog" aria-label="Exported image"><div class="box">
+  <p><b>Your drill image is ready.</b> Press and hold (or right-click) the picture to save or share it.</p>
+  <img id="outImg" alt="Exported drill diagram">
+  <div class="row"><button class="chip" id="closeModal">Close</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+/* Part of The Dugout: runs inside the Diagram tab. When embedded, it uses The Dugout's Claude connection and sends finished diagrams to a drill. */
+var EMBED=false;try{EMBED=window.parent!==window&&!!window.parent.document}catch(e){EMBED=false}
+if(EMBED){document.documentElement.dataset.theme='light';document.body.classList.add('embedded');try{if(!window.claude&&window.parent.claude)window.claude=window.parent.claude}catch(e){}}
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d');
+const VIEWS={full:{x:0,y:0,w:1000,h:900},inf:{x:180,y:322,w:640,h:576}};
+const T={
+  run:{n:'Run',c:'#ffd23f',w:4,dash:[16,11],s:'line'},
+  throw:{n:'Throw',c:'#ffffff',w:4.5,s:'line'},
+  roll:{n:'Rolled grounder',c:'#ff9a2e',w:4,s:'wave'},
+  fgb:{n:'Hit grounder',c:'#ff4a3d',w:5.5,s:'wave',bat:1},
+  toss:{n:'Tossed fly',c:'#7fd4ff',w:5,dash:[1,10],s:'arc'},
+  ffly:{n:'Hit fly ball',c:'#e07bff',w:6.5,dash:[1,11],s:'arc',bat:1}
+};
+const COLORS=['#1f5fd6','#d6312b','#111111','#ffffff','#f2b705','#2a9d4b','#7a3cc9'];
+const POS=['P','C','1B','2B','SS','3B','LF','CF','RF','R','B'];
+const FONT='"Barlow Condensed",Barlow,sans-serif';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const light=c=>['#ffffff','#f2b705'].includes(c);
+const KEY='drillmaker-v1';
+let S,sel=null,mode='select',drag=null,undo=[],redo=[],wcache=new Map(),dl=null;
+
+function setCtrl(p){
+  const mx=(p.x1+p.x2)/2,my=(p.y1+p.y2)/2;
+  if(T[p.t].s!=='arc'){p.cx=mx;p.cy=my;return}
+  const dx=p.x2-p.x1,dy=p.y2-p.y1,L=Math.hypot(dx,dy)||1;
+  let nx=-dy/L,ny=dx/L; if(ny>0||(ny===0&&nx<0)){nx=-nx;ny=-ny}
+  p.cx=mx+nx*L*.45;p.cy=my+ny*L*.45;
+}
+function mk(t,x1,y1,x2,y2,step){const p={id:uid(),t,x1,y1,x2,y2,cx:0,cy:0,step:step||0};setCtrl(p);return p}
+function it(k,x,y,o){return Object.assign({id:uid(),k,x,y,label:k==='coach'?'C':k==='text'?'Text':k==='runner'?'R':'',color:{coach:'#111111',runner:'#d6312b',spot:'#ff7a1a',zone:'#f2b705'}[k]||'#1f5fd6',size:26,bg:'dark',sc:1,rot:0},o||{})}
+
+function sample(){
+  return {title:'Double-play feed',view:'full',sample:true,
+    notes:'Coach hits a grounder to SS. SS feeds 2B covering the bag; 2B turns it and throws to 1B. 5 reps, then rotate. Focus: quick feet to the bag and a firm chest-high feed.',
+    items:[it('player',410,488,{label:'SS'}),it('player',592,486,{label:'2B'}),it('player',700,598,{label:'1B'}),
+      it('coach',462,818,{label:'C'}),it('bucket',428,846),it('ball',486,800),
+      it('text',500,372,{label:'Turn two!',size:30})],
+    paths:[]};
+}
+function seedPaths(s){s.paths=[mk('fgb',478,806,416,508,1),mk('throw',420,474,500,462,2),mk('run',592,486,512,460,2),mk('throw',506,452,690,588,3)];return s}
+
+function load(){
+  try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.items)return j}catch(e){}
+  return seedPaths(sample());
+}
+let saveT;
+function saveLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},250)}
+function save(){saveLocal();schedLib()}
+function snap(){undo.push(JSON.stringify(S));if(undo.length>100)undo.shift();redo=[]}
+function done(){if(S.sample){S.sample=false}save();draw();panel();syncUI()}
+
+/* ---------- geometry ---------- */
+const Q=(p,t)=>{const u=1-t;return[u*u*p.x1+2*u*t*p.cx+t*t*p.x2,u*u*p.y1+2*u*t*p.cy+t*t*p.y2]};
+const D=(p,t)=>[2*(1-t)*(p.cx-p.x1)+2*t*(p.x2-p.cx),2*(1-t)*(p.cy-p.y1)+2*t*(p.y2-p.cy)];
+function plen(p){let L=0,a=Q(p,0);for(let i=1;i<=24;i++){const b=Q(p,i/24);L+=Math.hypot(b[0]-a[0],b[1]-a[1]);a=b}return L}
+function rr(c,x,y,w,h,r){c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+
+/* ---------- camera (full screen) ---------- */
+const FRAMES={full:{x:30,y:88,w:940,h:792},inf:VIEWS.inf};
+let cam={cx:500,cy:484,z:1};
+const fsOn=()=>document.body.classList.contains('fs');
+function resetCam(){const b=FRAMES[S.view];cam={cx:b.x+b.w/2,cy:b.y+b.h/2,z:1}}
+function baseS(){const b=FRAMES[S.view],sw=(cv.clientWidth||1)/b.w,sh=(cv.clientHeight||1)/b.h;return Math.max(Math.min(sw,sh),Math.min(sw*1.6,sh))}
+function curView(){if(!fsOn())return VIEWS[S.view];const W=cv.clientWidth||1,H=cv.clientHeight||1,s=baseS()*cam.z,w=W/s,h=H/s;return{x:cam.cx-w/2,y:cam.cy-h/2,w,h}}
+function clampCam(){cam.cx=Math.max(0,Math.min(1000,cam.cx));cam.cy=Math.max(0,Math.min(900,cam.cy))}
+function zoomAt(z,px,py){const V=curView(),W=cv.clientWidth||1,H=cv.clientHeight||1,wx=V.x+px/W*V.w,wy=V.y+py/H*V.h;
+  cam.z=Math.max(.5,Math.min(6,z));const s=baseS()*cam.z;cam.cx=wx-(px-W/2)/s;cam.cy=wy-(py-H/2)/s;clampCam();draw()}
+
+/* ---------- field ---------- */
+const FIELDS={baseball:{n:'Baseball field',s:'Baseball'},youth:{n:'Youth baseball field',s:'Youth'},softball:{n:'Softball field',s:'Softball'},
+  open:{n:'Open grass',s:'Open grass'},cage:{n:'Batting cage',s:'Cage'},bullpen:{n:'Bullpen',s:'Bullpen'},board:{n:'Blank board',s:'Blank board'}};
+const ftype=t=>FIELDS[t]?t:(S&&FIELDS[S.field]?S.field:'baseball');
+function plateAt(c,x,y){c.fillStyle='#fff';c.beginPath();c.moveTo(x-7,y-4);c.lineTo(x+7,y-4);c.lineTo(x+7,y+3);c.lineTo(x,y+9);c.lineTo(x-7,y+3);c.closePath();c.fill()}
+function field(c,t){
+  t=ftype(t);
+  const all=col=>{c.fillStyle=col;c.fillRect(-3000,-3000,7000,7000)};
+  const stripes=()=>{c.fillStyle='rgba(255,255,255,.05)';for(let i=-20;i<40;i+=2)c.fillRect(i*75,-3000,75,7000)};
+  if(t==='open'){all('#3b9446');stripes();return}
+  if(t==='board'){all('#24302a');c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=1;c.beginPath();
+    for(let v=-1000;v<=2000;v+=50){c.moveTo(v,-1000);c.lineTo(v,2000);c.moveTo(-1000,v);c.lineTo(2000,v)}c.stroke();return}
+  if(t==='cage'){all('#6d767b');
+    c.fillStyle='#3b9446';c.fillRect(370,110,260,760);
+    c.save();c.beginPath();c.rect(370,110,260,760);c.clip();c.strokeStyle='rgba(255,255,255,.12)';c.lineWidth=1;
+    for(let v=-800;v<1000;v+=22){c.beginPath();c.moveTo(370,110+v);c.lineTo(630,370+v);c.stroke();c.beginPath();c.moveTo(630,110+v);c.lineTo(370,370+v);c.stroke()}c.restore();
+    c.strokeStyle='#151515';c.lineWidth=7;c.strokeRect(370,110,260,760);
+    c.fillStyle='#c98d5c';c.beginPath();c.arc(500,790,52,0,7);c.fill();
+    c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect(470,776,18,30);c.strokeRect(512,776,18,30);plateAt(c,500,790);
+    c.fillStyle='#fff';c.fillRect(490,330,20,5);return}
+  if(t==='bullpen'){all('#3b9446');stripes();
+    [360,640].forEach(x=>{c.fillStyle='#c98d5c';c.fillRect(x-22,300,44,460);
+      c.beginPath();c.arc(x,300,62,0,7);c.fill();c.beginPath();c.arc(x,300,30,0,7);c.fillStyle='#cf9566';c.fill();c.fillStyle='#fff';c.fillRect(x-9,296,18,5);
+      c.fillStyle='#c98d5c';c.beginPath();c.arc(x,760,48,0,7);c.fill();plateAt(c,x,760)});
+    c.strokeStyle='#1c4a24';c.lineWidth=8;c.beginPath();c.moveTo(220,850);c.lineTo(780,850);c.stroke();return}
+  // diamonds
+  const H=[500,800],R=t==='baseball'?700:560,a0=-3*Math.PI/4,a1=-Math.PI/4,d=R*Math.SQRT1_2,soft=t==='softball';
+  all('#2c7236');
+  c.save();c.beginPath();c.moveTo(...H);c.arc(H[0],H[1],R,a0,a1);c.closePath();c.fillStyle='#3b9446';c.fill();c.clip();
+  stripes();
+  c.beginPath();c.arc(H[0],H[1],R-13,a0,a1);c.strokeStyle='#c4895a';c.lineWidth=26;c.stroke();
+  c.beginPath();c.arc(500,639,soft?270:292,0,7);c.fillStyle='#c98d5c';c.fill();
+  c.restore();
+  c.beginPath();c.arc(H[0],H[1],R,a0,a1);c.strokeStyle='#1c4a24';c.lineWidth=8;c.stroke();
+  if(!soft){const ctr=[500,627],B=[[500,800],[673,627],[500,454],[327,627]],k=.78;
+    c.beginPath();B.forEach((b,i)=>{const x=ctr[0]+(b[0]-ctr[0])*k,y=ctr[1]+(b[1]-ctr[1])*k;i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fillStyle='#3b9446';c.fill();
+    c.fillStyle='#c98d5c';[[673,627],[500,454],[327,627]].forEach(b=>{c.beginPath();c.arc(b[0],b[1],26,0,7);c.fill()})}
+  c.fillStyle='#c98d5c';c.beginPath();c.arc(500,800,52,0,7);c.fill();
+  if(soft){c.beginPath();c.arc(500,650,26,0,7);c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.fillStyle='#fff';c.fillRect(492,648,16,4)}
+  else{c.beginPath();c.arc(500,639,t==='youth'?26:30,0,7);c.fillStyle='#cf9566';c.fill();c.fillStyle='#fff';c.fillRect(492,636,16,4)}
+  c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(500-d,800-d);c.lineTo(500,800);c.lineTo(500+d,800-d);c.stroke();
+  c.lineWidth=2;c.strokeRect(470,786,18,30);c.strokeRect(512,786,18,30);
+  plateAt(c,500,800);c.fillStyle='#fff';
+  [[673,627],[500,454],[327,627]].forEach(b=>{c.save();c.translate(b[0],b[1]);c.rotate(Math.PI/4);c.fillRect(-7,-7,14,14);c.restore()});
+}
+
+/* ---------- drawing ---------- */
+function drawPath(c,p){
+  const ty=T[p.t],L=Math.max(1,plen(p)),head=ty.w*2.6+9,tE=Math.max(0,1-head*.7/L);
+  const n=Math.max(14,Math.round(L/3)),pts=[];
+  for(let i=0;i<=n;i++){
+    const t=i/n*tE;let[x,y]=Q(p,t);
+    if(ty.s==='wave'){const[dx,dy]=D(p,t),m=Math.hypot(dx,dy)||1,s=t*L,big=ty.w>4.5;
+      const f=Math.min(1,(tE-t)*L/18,s/10),o=Math.sin(s/(big?8:6.5))*(big?7:5)*f;x+=-dy/m*o;y+=dx/m*o}
+    pts.push([x,y]);
+  }
+  const st=(col,w)=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.strokeStyle=col;c.lineWidth=w;c.setLineDash(ty.dash||[]);c.lineCap='round';c.lineJoin='round';c.stroke()};
+  st('rgba(0,0,0,.38)',ty.w+4);st(ty.c,ty.w);c.setLineDash([]);
+  let[dx,dy]=D(p,1);if(!dx&&!dy){dx=p.x2-p.x1;dy=p.y2-p.y1}
+  c.save();c.translate(p.x2,p.y2);c.rotate(Math.atan2(dy,dx));c.beginPath();c.moveTo(0,0);c.lineTo(-head,head*.55);c.lineTo(-head*.72,0);c.lineTo(-head,-head*.55);c.closePath();
+  c.fillStyle=ty.c;c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=2;c.fill();c.stroke();c.restore();
+  if(ty.bat){let[bx,by]=D(p,0);c.save();c.translate(p.x1,p.y1);c.rotate(Math.atan2(by,bx)+2.1);
+    c.lineCap='round';c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=9;c.beginPath();c.moveTo(4,0);c.lineTo(30,0);c.stroke();
+    c.strokeStyle='#e0b07a';c.lineWidth=6;c.beginPath();c.moveTo(4,0);c.lineTo(30,0);c.stroke();c.restore()}
+  if(p.step){const[mx,my]=Q(p,.5);c.beginPath();c.arc(mx,my,13,0,7);c.fillStyle='#111';c.fill();c.strokeStyle=ty.c;c.lineWidth=2.5;c.stroke();
+    c.fillStyle='#fff';c.font=`700 17px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(p.step,mx,my+1)}
+}
+const EQ={tee:{n:'Batting tee',w:28,h:40},screen:{n:'L-screen',w:48,h:48},machine:{n:'Pitching machine',w:44,h:36},net:{n:'Net',w:50,h:36},
+  base:{n:'Base',w:24,h:24},plate:{n:'Home plate',w:22,h:22},ladder:{n:'Agility ladder',w:30,h:90},hurdle:{n:'Hurdle',w:42,h:18},spot:{n:'Spot marker',w:24,h:24},zone:{n:'Target zone',w:120,h:120}};
+const rgba=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
+function eqHit(o,x,y,tl){const sc=o.sc||1,a=-(o.rot||0)*Math.PI/180,dx=x-o.x,dy=y-o.y,lx=(dx*Math.cos(a)-dy*Math.sin(a))/sc,ly=(dx*Math.sin(a)+dy*Math.cos(a))/sc,b=EQ[o.k],p=tl/sc*.5;
+  return o.k==='zone'?Math.hypot(lx,ly)<60+p:Math.abs(lx)<b.w/2+p&&Math.abs(ly)<b.h/2+p}
+function drawEq(c,o){
+  const k=o.k,ln=(pts,col,w)=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.lineJoin='round';c.stroke()};
+  if(k==='tee'){
+    c.beginPath();rr(c,-14,12,28,8,3);c.fillStyle='#1d1d1d';c.fill();c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=1.5;c.stroke();
+    c.fillStyle='#2e2e2e';c.fillRect(-2.5,-12,5,25);c.strokeRect(-2.5,-12,5,25);
+    c.beginPath();c.moveTo(-7,-19);c.lineTo(7,-19);c.lineTo(3,-11);c.lineTo(-3,-11);c.closePath();c.fillStyle='#ff7a1a';c.fill();c.stroke();
+  }else if(k==='screen'||k==='net'){
+    const shp=()=>{c.beginPath();if(k==='screen'){c.moveTo(-22,-22);c.lineTo(-7,-22);c.lineTo(-7,6);c.lineTo(22,6);c.lineTo(22,22);c.lineTo(-22,22)}else c.rect(-24,-17,48,34);c.closePath()};
+    shp();c.save();c.fillStyle='rgba(15,15,15,.5)';c.fill();c.clip();c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=1;
+    for(let i=-50;i<=50;i+=7){c.beginPath();c.moveTo(i,-30);c.lineTo(i+30,30);c.stroke();c.beginPath();c.moveTo(i,-30);c.lineTo(i-30,30);c.stroke()}c.restore();
+    shp();    c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=7;c.stroke();c.strokeStyle='#151515';c.lineWidth=4;c.stroke();
+  }else if(k==='machine'){
+    ln([[-14,17],[0,4],[14,17]],'#111',3.5);ln([[0,4],[0,18]],'#111',3.5);
+    c.beginPath();rr(c,-17,-15,34,19,5);c.fillStyle='#3b4a5c';c.fill();c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke();
+    [[-7,-6],[7,-6]].forEach(([x,y])=>{c.beginPath();c.arc(x,y,6,0,7);c.fillStyle='#111';c.fill();c.beginPath();c.arc(x,y,2,0,7);c.fillStyle='#ccc';c.fill()});
+    ln([[17,-10],[23,-14]],'#ffd23f',4);
+  }else if(k==='base'){
+    c.save();c.rotate(Math.PI/4);c.fillStyle='#fff';c.fillRect(-8,-8,16,16);c.strokeStyle='#555';c.lineWidth=1.5;c.strokeRect(-8,-8,16,16);c.restore();
+  }else if(k==='plate'){
+    c.beginPath();c.moveTo(-9,-9);c.lineTo(9,-9);c.lineTo(9,2);c.lineTo(0,10);c.lineTo(-9,2);c.closePath();c.fillStyle='#fff';c.fill();c.strokeStyle='#555';c.lineWidth=1.5;c.stroke();
+  }else if(k==='ladder'){
+    const seg=[];for(let y=-44;y<=44;y+=11)seg.push(y);
+    [['rgba(0,0,0,.45)',5],['#ffd23f',3]].forEach(([col,w])=>{ln([[-13,-44],[-13,44]],col,w);ln([[13,-44],[13,44]],col,w);seg.forEach(y=>ln([[-13,y],[13,y]],col,w-.5))});
+  }else if(k==='hurdle'){
+    ln([[-18,-4],[-18,8]],'#111',3.5);ln([[18,-4],[18,8]],'#111',3.5);ln([[-23,8],[-13,8]],'#111',3);ln([[13,8],[23,8]],'#111',3);
+    c.beginPath();rr(c,-20,-8,40,6,2);c.fillStyle='#ff7a1a';c.fill();c.strokeStyle='#111';c.lineWidth=1.5;c.stroke();
+  }else if(k==='spot'){
+    c.beginPath();c.arc(0,0,11,0,7);c.fillStyle=o.color;c.fill();c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=2;c.stroke();
+    c.beginPath();c.arc(0,0,6,0,7);c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=1.5;c.stroke();
+  }else if(k==='zone'){
+    c.beginPath();c.arc(0,0,60,0,7);c.fillStyle=rgba(o.color,.24);c.fill();c.setLineDash([10,7]);c.strokeStyle=o.color;c.lineWidth=3;c.stroke();c.setLineDash([]);
+    if(o.label){c.rotate(-(o.rot||0)*Math.PI/180);c.font=`700 22px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.7)';c.lineJoin='round';c.strokeText(o.label,0,0);c.fillStyle='#fff';c.fillText(o.label,0,0)}
+  }
+}
+function itemR(o){return{runner:20,player:22,coach:24,ball:11,cone:16,bucket:18}[o.k]||20}
+function drawItem(c,o,isSel){
+  c.save();c.translate(o.x,o.y);
+  if(EQ[o.k]){const sc=o.sc||1,b=EQ[o.k];c.rotate((o.rot||0)*Math.PI/180);c.scale(sc,sc);drawEq(c,o);
+    if(isSel){c.setLineDash([6,5]);c.lineWidth=3/sc;c.strokeStyle='#fff';c.beginPath();if(o.k==='zone')c.arc(0,0,66,0,7);else rr(c,-b.w/2-7,-b.h/2-7,b.w+14,b.h+14,8);c.stroke();c.setLineDash([])}
+    c.restore();return}
+  if(o.k==='player'||o.k==='coach'||o.k==='runner'){
+    const r=itemR(o);c.shadowColor='rgba(0,0,0,.4)';c.shadowBlur=6;c.shadowOffsetY=2;
+    c.beginPath();o.k==='coach'?rr(c,-r,-r,2*r,2*r,7):c.arc(0,0,r,0,7);c.fillStyle=o.color;c.fill();c.shadowColor='transparent';
+    c.lineWidth=3;c.strokeStyle=light(o.color)?'#111':'#fff';c.stroke();
+    if(o.k==='runner'){c.beginPath();c.arc(0,0,r+5,0,7);c.strokeStyle=o.color;c.lineWidth=3;c.stroke()}
+    const L=(o.label||'').slice(0,4),fs=L.length<=2?21:L.length===3?17:14;
+    c.fillStyle=light(o.color)?'#111':'#fff';c.font=`700 ${fs}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(L,0,1);
+  }else if(o.k==='ball'){
+    c.beginPath();c.arc(0,0,9,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=1.5;c.stroke();
+    c.strokeStyle='#d6312b';c.lineWidth=1.6;c.beginPath();c.arc(-12,0,9,-.62,.62);c.stroke();c.beginPath();c.arc(12,0,9,Math.PI-.62,Math.PI+.62);c.stroke();
+  }else if(o.k==='cone'){
+    c.beginPath();c.moveTo(0,-17);c.lineTo(12,12);c.lineTo(-12,12);c.closePath();c.fillStyle='#ff7a1a';c.fill();c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=1.5;c.stroke();
+    c.fillStyle='#fff';c.fillRect(-6,-2,12,4);c.fillStyle='#e86512';c.fillRect(-16,11,32,5);
+  }else if(o.k==='bucket'){
+    c.beginPath();c.moveTo(-16,-10);c.lineTo(16,-10);c.lineTo(12,17);c.lineTo(-12,17);c.closePath();c.fillStyle='#e9e9e9';c.fill();c.strokeStyle='#444';c.lineWidth=2;c.stroke();
+    c.fillStyle='#fff';[[-8,-12],[0,-14],[8,-12]].forEach(([x,y])=>{c.beginPath();c.arc(x,y,5,0,7);c.fill();c.strokeStyle='#999';c.lineWidth=1;c.stroke()});
+    c.strokeStyle='#888';c.lineWidth=1.5;c.beginPath();c.moveTo(-14,0);c.lineTo(14,0);c.stroke();
+  }else if(o.k==='text'){
+    const fs=o.size||26;c.font=`700 ${fs}px ${FONT}`;const lines=String(o.label||'').split('\n');const w=Math.max(...lines.map(l=>c.measureText(l).width),10),h=fs*1.15*lines.length;
+    wcache.set(o.id,[w+24,h+14]);
+    if(o.bg!=='none'){c.beginPath();rr(c,-w/2-12,-h/2-7,w+24,h+14,8);c.fillStyle=o.bg==='light'?'rgba(255,255,255,.92)':'rgba(10,20,14,.78)';c.fill()}
+    c.fillStyle=o.bg==='light'?'#13201a':'#fff';c.textAlign='center';c.textBaseline='middle';
+    if(o.bg==='none'){c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=4;c.lineJoin='round';lines.forEach((l,i)=>c.strokeText(l,0,-h/2+fs*1.15*(i+.5)))}
+    lines.forEach((l,i)=>c.fillText(l,0,-h/2+fs*1.15*(i+.5)));
+  }
+  if(isSel){c.setLineDash([6,5]);c.lineWidth=3;c.strokeStyle='#fff';c.beginPath();
+    if(o.k==='text'){const[w,h]=wcache.get(o.id)||[40,30];rr(c,-w/2-6,-h/2-6,w+12,h+12,10)}else c.arc(0,0,itemR(o)+8,0,7);
+    c.stroke();c.setLineDash([])}
+  c.restore();
+}
+function render(c,W,H,V,ox,oy,ui){
+  const sx=W/V.w,sy=H/V.h;c.setTransform(sx,0,0,sy,ox-V.x*sx,oy-V.y*sy);
+  c.save();c.beginPath();c.rect(V.x,V.y,V.w,V.h);c.clip();
+  field(c);
+  S.items.filter(o=>o.k==='zone').forEach(o=>drawItem(c,o,ui&&sel&&sel.id===o.id));
+  const af=ui&&anim&&anim.f;
+  const di=o=>{const q=af&&af.pos.get(o.id);drawItem(c,q?Object.assign({},o,{x:q[0],y:q[1]}):o,ui&&!af&&sel&&sel.id===o.id)};
+  S.paths.forEach(p=>{if(af&&!af.st.get(p.id))c.globalAlpha=.25;drawPath(c,p);c.globalAlpha=1});
+  S.items.filter(o=>o.k!=='text'&&o.k!=='zone').forEach(di);
+  S.items.filter(o=>o.k==='text').forEach(di);
+  if(af)af.tok.forEach(t=>{const[x,y]=t.xy;
+    if(t.k==='dot'){c.beginPath();c.arc(x,y,9,0,7);c.fillStyle='#ffd23f';c.fill();c.strokeStyle='#111';c.lineWidth=2;c.stroke();return}
+    if(t.fly){c.beginPath();c.ellipse(x,y+2,9*(1-t.fly*.3),5*(1-t.fly*.3),0,0,7);c.fillStyle='rgba(0,0,0,.3)';c.fill()}
+    c.save();c.translate(x,y-t.fly*20);c.scale(1+t.fly*1.2,1+t.fly*1.2);drawItem(c,{k:'ball',x:0,y:0,id:'_anim'},false);c.restore()});
+  if(ui&&!af&&sel&&sel.k==='path'){const p=S.paths.find(q=>q.id===sel.id);if(p){
+    const hd=(x,y,sq)=>{c.beginPath();if(sq){c.save();c.translate(x,y);c.rotate(Math.PI/4);c.rect(-8,-8,16,16);c.restore()}else c.arc(x,y,10,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle='#111';c.lineWidth=3;c.stroke()};
+    hd(p.x1,p.y1);hd(p.x2,p.y2);const[mx,my]=Q(p,.5);hd(mx,my,1)}}
+  c.restore();
+}
+let raf=0;
+function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;
+  if(anim)animFrame();
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);render(ctx,cv.width,cv.height,curView(),0,0,true);
+  if(anim&&anim.f){const d=cv.width/(cv.clientWidth||1),txt=anim.f.cur?`Step ${anim.f.cur} of ${anim.steps}`:'Get ready';
+    ctx.setTransform(d,0,0,d,0,0);ctx.font=`700 18px ${FONT}`;const w=ctx.measureText(txt).width+24;
+    ctx.beginPath();rr(ctx,10,10,w,34,8);ctx.fillStyle='rgba(10,20,14,.82)';ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(txt,22,28)}
+})}
+
+/* ---------- play animation ---------- */
+let anim=null,speed=1;
+const SPD={run:230,throw:620,roll:320,fgb:470,toss:290,ffly:360};
+function buildAnim(){
+  const ord=S.paths.map((p,i)=>({p,key:p.step>0?p.step:1000+i})).sort((a,b)=>a.key-b.key),groups=[];
+  ord.forEach(o=>{let g=groups[groups.length-1];if(!g||g.key!==o.key||o.key>=1000){g={key:o.key,list:[]};groups.push(g)}g.list.push(o.p)});
+  const pos=new Map(S.items.filter(i=>['player','runner','coach'].includes(i.k)).map(i=>[i.id,[i.x,i.y]]));
+  const tracks=[];let t=.6;
+  groups.forEach((g,gi)=>{let gd=0;const moves=[];
+    g.list.forEach(p=>{const dur=Math.max(.6,plen(p)/SPD[p.t]);gd=Math.max(gd,dur);let mover=null;
+      if(p.t==='run'){let bd=46;pos.forEach((xy,id)=>{const d=Math.hypot(xy[0]-p.x1,xy[1]-p.y1);if(d<bd&&!moves.some(m=>m[0]===id)){bd=d;mover=id}});if(mover)moves.push([mover,p])}
+      tracks.push({p,start:t,dur,mover,step:gi+1})});
+    moves.forEach(([id,p])=>pos.set(id,[p.x2,p.y2]));t+=gd+.35});
+  return{tracks,total:t,steps:groups.length,now:0,f:null};
+}
+function animFrame(){
+  const a=anim;a.now=(performance.now()-a.t0)/1000*speed;
+  const pos=new Map(),st=new Map(),tok=[];let cur=0;
+  a.tracks.forEach(tr=>{
+    if(a.now<tr.start)return;st.set(tr.p.id,1);cur=Math.max(cur,tr.step);
+    const l=Math.min(1,(a.now-tr.start)/tr.dur);
+    if(tr.p.t==='run'){const e=l<.5?2*l*l:1-((2-2*l)**2)/2,xy=Q(tr.p,e);if(tr.mover)pos.set(tr.mover,xy);else if(l<1)tok.push({k:'dot',xy})}
+    else if(a.now<=tr.start+tr.dur+.35)tok.push({k:'ball',xy:Q(tr.p,l),fly:T[tr.p.t].s==='arc'?Math.sin(Math.PI*l):0});
+  });
+  a.f={pos,st,tok,cur};
+}
+function setPlayUI(){document.querySelectorAll('.playbtn').forEach(b=>b.textContent=anim?'■ Stop':'▶ Play');document.querySelectorAll('.speedbtn').forEach(b=>{b.textContent=speed<1?'½× speed':'1× speed';b.setAttribute('aria-label','Playback speed: tap to change')})}
+function stopAnim(){anim=null;setPlayUI();draw()}
+function tick(){if(!anim)return;if((performance.now()-anim.t0)/1000*speed>anim.total+1.4){stopAnim();return}draw();requestAnimationFrame(tick)}
+function playAnim(){
+  if(anim){stopAnim();return}
+  if(!S.paths.length){toast('Draw some paths first, then press Play');return}
+  sel=null;panel();if(mode!=='select')setMode('select');
+  anim=buildAnim();anim.t0=performance.now();setPlayUI();tick();
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-play]')){if(typeof isFS==='function'&&isFS())setMenu(false);playAnim()}
+  else if(e.target.closest('[data-speed]')){const was=anim?anim.now:0;speed=speed<1?1:.5;if(anim)anim.t0=performance.now()-was/speed*1000;setPlayUI()}
+});
+const ro=new ResizeObserver(()=>{const d=window.devicePixelRatio||1,w=cv.clientWidth,h=fsOn()?cv.clientHeight:w*.9;cv.width=Math.round(w*d);cv.height=Math.round(h*d);draw()});
+
+/* ---------- interaction ---------- */
+function toW(e){const r=cv.getBoundingClientRect(),V=curView();return[V.x+(e.clientX-r.left)/r.width*V.w,V.y+(e.clientY-r.top)/r.height*V.h]}
+function tol(){return 16*curView().w/(cv.clientWidth||600)}
+function hit(x,y){
+  const tl=tol();
+  if(sel&&sel.k==='path'){const p=S.paths.find(q=>q.id===sel.id);if(p){const[mx,my]=Q(p,.5);
+    if(Math.hypot(x-p.x2,y-p.y2)<tl)return{k:'h2',o:p};if(Math.hypot(x-p.x1,y-p.y1)<tl)return{k:'h1',o:p};if(Math.hypot(x-mx,y-my)<tl)return{k:'hm',o:p}}}
+  const its=[...S.items.filter(o=>o.k!=='text'&&o.k!=='zone'),...S.items.filter(o=>o.k==='text')].reverse();
+  for(const o of its){
+    if(EQ[o.k]){if(eqHit(o,x,y,tl))return{k:'item',o};continue}
+    if(o.k==='text'){const[w,h]=wcache.get(o.id)||[60,30];if(Math.abs(x-o.x)<w/2+4&&Math.abs(y-o.y)<h/2+4)return{k:'item',o}}
+    else if(Math.hypot(x-o.x,y-o.y)<Math.max(itemR(o)+4,tl))return{k:'item',o};
+  }
+  let best=null,bd=tl;
+  for(const p of S.paths){for(let i=0;i<=30;i++){const[a,b]=Q(p,i/30),d=Math.hypot(x-a,y-b);if(d<bd){bd=d;best=p}}}
+  if(best)return{k:'path',o:best};
+  for(const o of S.items.filter(o=>o.k==='zone').reverse())if(eqHit(o,x,y,tl))return{k:'item',o};
+  return null;
+}
+const ptrs=new Map();let pinch=null;
+function rel(p){const r=cv.getBoundingClientRect();return[p.x-r.left,p.y-r.top]}
+function startPinch(){
+  const[a,b]=[...ptrs.values()],[ax,ay]=rel(a),[bx,by]=rel(b),mx=(ax+bx)/2,my=(ay+by)/2,V=curView();
+  pinch={d0:Math.hypot(ax-bx,ay-by)||1,z0:cam.z,wx:V.x+mx/cv.clientWidth*V.w,wy:V.y+my/cv.clientHeight*V.h};
+}
+function movePinch(){
+  const[a,b]=[...ptrs.values()],[ax,ay]=rel(a),[bx,by]=rel(b),mx=(ax+bx)/2,my=(ay+by)/2;
+  cam.z=Math.max(.5,Math.min(6,pinch.z0*Math.hypot(ax-bx,ay-by)/pinch.d0));
+  const s=baseS()*cam.z;cam.cx=pinch.wx-(mx-cv.clientWidth/2)/s;cam.cy=pinch.wy-(my-cv.clientHeight/2)/s;clampCam();draw();
+}
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();if(menuOpen())setMenu(false);if(anim){stopAnim();return}try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2&&fsOn()){
+    if(drag&&drag.k==='new'){S.paths.pop();undo.pop();sel=null}
+    drag=null;startPinch();draw();panel();return;
+  }
+  if(ptrs.size>1)return;
+  const[x,y]=toW(e);
+  if(T[mode]){snap();const p=mk(mode,x,y,x,y,0);S.paths.push(p);drag={k:'new',o:p,x,y};sel={k:'path',id:p.id};draw();return}
+  const h=hit(x,y);
+  if(!h){sel=null;drag=fsOn()?{k:'pan',sx:e.clientX,sy:e.clientY,cx:cam.cx,cy:cam.cy}:null;draw();panel();return}
+  snap();sel={k:h.k==='item'?'item':'path',id:h.o.id};drag={k:h.k,o:h.o,x,y,moved:false};
+  if(h.k==='item'){S.items.splice(S.items.indexOf(h.o),1);S.items.push(h.o)}
+  draw();panel();
+});
+cv.addEventListener('pointermove',e=>{
+  if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch){if(ptrs.size>=2)movePinch();return}
+  if(!drag)return;
+  if(drag.k==='pan'){const s=baseS()*cam.z;cam.cx=drag.cx-(e.clientX-drag.sx)/s;cam.cy=drag.cy-(e.clientY-drag.sy)/s;clampCam();draw();return}
+  const[x,y]=toW(e),dx=x-drag.x,dy=y-drag.y;drag.x=x;drag.y=y;drag.moved=true;const p=drag.o;
+  if(drag.k==='new'){p.x2=x;p.y2=y;setCtrl(p)}
+  else if(drag.k==='item'){p.x=Math.max(-10,Math.min(1010,p.x+dx));p.y=Math.max(-10,Math.min(910,p.y+dy))}
+  else if(drag.k==='path'){p.x1+=dx;p.y1+=dy;p.x2+=dx;p.y2+=dy;p.cx+=dx;p.cy+=dy}
+  else if(drag.k==='h1'){p.x1+=dx;p.y1+=dy;p.cx+=dx/2;p.cy+=dy/2}
+  else if(drag.k==='h2'){p.x2+=dx;p.y2+=dy;p.cx+=dx/2;p.cy+=dy/2}
+  else if(drag.k==='hm'){p.cx=2*x-(p.x1+p.x2)/2;p.cy=2*y-(p.y1+p.y2)/2}
+  draw();
+});
+function endDrag(){
+  if(!drag)return;
+  if(drag.k==='pan'){drag=null;return}
+  if(drag.k==='new'){const p=drag.o;if(Math.hypot(p.x2-p.x1,p.y2-p.y1)<14){S.paths.pop();undo.pop();sel=null}setMode('select')}
+  else if(!drag.moved)undo.pop();
+  drag=null;done();
+}
+function ptrUp(e){ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}endDrag()}
+cv.addEventListener('pointerup',ptrUp);cv.addEventListener('pointercancel',ptrUp);
+cv.addEventListener('wheel',e=>{if(!fsOn())return;e.preventDefault();const[px,py]=rel({x:e.clientX,y:e.clientY});zoomAt(cam.z*Math.exp(-e.deltaY*.0015),px,py)},{passive:false});
+
+function getSel(){if(!sel)return null;return(sel.k==='path'?S.paths:S.items).find(o=>o.id===sel.id)||null}
+function setMode(m){mode=m;syncUI();panel()}
+
+/* ---------- panel ---------- */
+const pathIcon=t=>{const ty=T[t];let d;
+  if(ty.s==='wave'){d='M3 11';for(let i=0;i<6;i++)d+=` q2.5 ${i%2?5:-5} 5 0`}else if(ty.s==='arc')d='M3 15 Q17 -3 30 13';else d='M3 11 L30 11';
+  const dash=ty.dash?`stroke-dasharray="${ty.s==='arc'?'1 5':'5 4'}"`:'';
+  return `<svg width="40" height="22" viewBox="0 0 40 22" aria-hidden="true"><rect width="40" height="22" rx="5" fill="#2f7a3a"/><path d="${d}" fill="none" stroke="${ty.c}" stroke-width="${ty.w>5?3.2:2.4}" stroke-linecap="round" ${dash}/><path d="M${ty.s==='arc'?'30 13 l-5 -1 l2 -4':'30 11 l-5 -3.5 v7'}z" fill="${ty.c}"/></svg>`};
+
+function panel(){
+  const b=$('#insp'),o=getSel();if($('#toolsBtn'))toolsLabel();b.classList.toggle('empty',!o);
+  if(!o){b.innerHTML=`<p class="hint">${T[mode]?`Now drag on the field to draw a <b>${T[mode].n.toLowerCase()}</b>. <button class="chip sm" data-a="cancel">Cancel</button>`:'Tap anything on the field to edit it. Drag to move it.'}</p>`;return}
+  const btns=`<div class="row"><button class="chip sm" data-a="dup">Duplicate</button><button class="chip sm" data-a="front">Bring to front</button><button class="chip sm red" data-a="del">Delete</button></div>`;
+  if(sel.k==='path'){
+    b.innerHTML=`<p class="hint" style="margin:0">Drag the ends to re-aim, the diamond to bend.</p><div class="row">${Object.keys(T).map(k=>`<button class="chip sm ${o.t===k?'on':''}" data-a="pt" data-v="${k}">${pathIcon(k)}${T[k].n}</button>`).join('')}</div>
+    <div class="row" style="align-items:center"><span style="font-weight:600;color:var(--mute)">Step #</span><button class="chip sm" data-a="sm">−</button><b style="min-width:2ch;text-align:center">${o.step||'–'}</b><button class="chip sm" data-a="sp">+</button><button class="chip sm" data-a="straight">Straighten</button><button class="chip sm" data-a="flip">Reverse</button></div>${btns}`;
+    return;
+  }
+  let h='';
+  if(o.k==='player'||o.k==='coach'||o.k==='runner'||o.k==='text')h+=`<label>${o.k==='text'?'Text':'Label'}<input type="text" id="lbl" value="${esc(o.label||'')}" maxlength="${o.k==='text'?80:4}"></label>`;
+  if(o.k==='player')h+=`<div class="row">${POS.map(p=>`<button class="chip sm ${o.label===p?'on':''}" data-a="pos" data-v="${p}">${p}</button>`).join('')}</div>`;
+  if(o.k==='runner')h+=`<div class="row" style="align-items:center"><span style="font-weight:600;color:var(--mute)">Put on</span>${['1B','2B','3B','Home'].map(b=>`<button class="chip sm" data-a="onbase" data-v="${b}">${b}</button>`).join('')}</div>`;
+  if(o.k==='player'||o.k==='coach'||o.k==='runner')h+=`<div class="row" aria-label="Color">${COLORS.map(c=>`<button class="sw ${o.color===c?'on':''}" style="background:${c}" data-a="col" data-v="${c}" aria-label="Color ${c}"></button>`).join('')}</div>`;
+  if(o.k==='text')h+=`<div class="row" style="align-items:center"><span style="font-weight:600;color:var(--mute)">Size</span><button class="chip sm" data-a="szm">A−</button><button class="chip sm" data-a="szp">A+</button>${['dark','light','none'].map(v=>`<button class="chip sm ${o.bg===v?'on':''}" data-a="bg" data-v="${v}">${{dark:'Dark box',light:'Light box',none:'No box'}[v]}</button>`).join('')}</div>`;
+  if(EQ[o.k]){
+    h+=`<p class="hint" style="margin:0"><b>${EQ[o.k].n}</b></p>`;
+    if(o.k==='zone')h+=`<label>Zone label<input type="text" id="lbl" value="${esc(o.label||'')}" maxlength="30" placeholder="e.g. Hit here"></label>`;
+    if(o.k==='zone'||o.k==='spot')h+=`<div class="row" aria-label="Color">${COLORS.map(c=>`<button class="sw ${o.color===c?'on':''}" style="background:${c}" data-a="col" data-v="${c}" aria-label="Color ${c}"></button>`).join('')}</div>`;
+    h+=`<div class="row" style="align-items:center"><span style="font-weight:600;color:var(--mute)">Size</span><button class="chip sm" data-a="scm" aria-label="Smaller">−</button><button class="chip sm" data-a="scp" aria-label="Bigger">+</button><span style="font-weight:600;color:var(--mute);margin-left:6px">Turn</span><button class="chip sm" data-a="rl" aria-label="Rotate left">↺</button><button class="chip sm" data-a="rr" aria-label="Rotate right">↻</button></div>`;
+  }
+  if(o.k==='ball'||o.k==='cone'||o.k==='bucket')h+=`<p class="hint" style="margin:0">${{ball:'Baseball',cone:'Cone',bucket:'Ball bucket'}[o.k]} selected. Drag it to move.</p>`;
+  b.innerHTML=h+btns;
+}
+$('#insp').addEventListener('focusin',e=>{if(e.target.id==='lbl')snap()});
+$('#insp').addEventListener('input',e=>{if(e.target.id!=='lbl')return;const o=getSel();if(o){o.label=e.target.value;S.sample=false;save();draw()}});
+$('#insp').addEventListener('click',e=>{
+  const bt=e.target.closest('button');if(!bt)return;const a=bt.dataset.a,v=bt.dataset.v,o=getSel();
+  if(a==='cancel'){setMode('select');return}
+  if(!o)return;snap();
+  if(a==='del'){(sel.k==='path'?S.paths:S.items).splice((sel.k==='path'?S.paths:S.items).indexOf(o),1);sel=null}
+  else if(a==='dup'){const c=JSON.parse(JSON.stringify(o));c.id=uid();if(sel.k==='path'){['x1','x2','cx'].forEach(k=>c[k]+=24);['y1','y2','cy'].forEach(k=>c[k]+=24);S.paths.push(c)}else{c.x+=34;c.y+=24;S.items.push(c)}sel={k:sel.k,id:c.id}}
+  else if(a==='front'){const arr=sel.k==='path'?S.paths:S.items;arr.splice(arr.indexOf(o),1);arr.push(o)}
+  else if(a==='pt'){o.t=v;setCtrl(o)}
+  else if(a==='sm')o.step=Math.max(0,(o.step||0)-1);
+  else if(a==='sp')o.step=Math.min(99,(o.step||0)+1);
+  else if(a==='straight'){o.cx=(o.x1+o.x2)/2;o.cy=(o.y1+o.y2)/2}
+  else if(a==='flip'){[o.x1,o.y1,o.x2,o.y2]=[o.x2,o.y2,o.x1,o.y1]}
+  else if(a==='pos')o.label=v;
+  else if(a==='onbase'){const p={'1B':[680,612],'2B':[514,438],'3B':[320,612],'Home':[476,814]}[v];o.x=p[0];o.y=p[1]}
+  else if(a==='col')o.color=v;
+  else if(a==='szm')o.size=Math.max(14,(o.size||26)-4);
+  else if(a==='szp')o.size=Math.min(72,(o.size||26)+4);
+  else if(a==='bg')o.bg=v;
+  else if(a==='scm')o.sc=Math.max(.5,(o.sc||1)/1.2);
+  else if(a==='scp')o.sc=Math.min(o.k==='zone'?4:2.5,(o.sc||1)*1.2);
+  else if(a==='rl')o.rot=((o.rot||0)-15)%360;
+  else if(a==='rr')o.rot=((o.rot||0)+15)%360;
+  done();
+});
+
+/* ---------- toolbar ---------- */
+function syncUI(){
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===S.view));
+  document.querySelectorAll('[data-field]').forEach(b=>b.classList.toggle('on',b.dataset.field===ftype(S.field)));
+  document.querySelectorAll('.fp-cur').forEach(e=>{e.textContent=FIELDS[ftype(S.field)].s});
+  $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;
+  $('#undo').style.opacity=undo.length?1:.5;$('#redo').style.opacity=redo.length?1:.5;
+  $('#sampleNote').hidden=!S.sample;
+  if(document.activeElement!==$('#title'))$('#title').value=S.title||'';
+  if(document.activeElement!==$('#notes'))$('#notes').value=S.notes||'';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-add],[data-mode],[data-view]');if(!b||b.closest('#insp'))return;
+  if(isFS()&&(b.dataset.mode||(b.dataset.add&&b.dataset.add!=='text')))setMenu(false);
+  if(b.dataset.add)addItem(b.dataset.add);
+  else if(b.dataset.mode){sel=null;setMode(mode===b.dataset.mode?'select':b.dataset.mode);draw()}
+  else{S.view=b.dataset.view;resetCam();save();syncUI();draw()}
+});
+function addItem(k){snap();
+  const V=curView(),j=()=>(Math.random()-.5)*V.w*.16;
+  const o=it(k,V.x+V.w/2+j(),V.y+V.h*.45+j());
+  if(k==='runner'){const used=S.items.filter(i=>i.k==='runner').map(i=>i.label);o.label=['R1','R2','R3','B','R4'].find(p=>!used.includes(p))||'R'}
+  if(k==='player'){const used=S.items.filter(i=>i.k==='player').map(i=>i.label);o.label=POS.find(p=>!used.includes(p))||'P'}
+  S.items.push(o);sel={k:'item',id:o.id};mode='select';done();
+  if(k==='text'){const l=$('#lbl');if(l){l.focus();l.select()}}
+}
+/* ---------- full screen ---------- */
+const SHORT={run:'Run',throw:'Throw',roll:'Rolled GB',fgb:'Hit GB',toss:'Tossed fly',ffly:'Hit fly'};
+$('#fstools').innerHTML=
+  `<div><h2>Templates</h2><div class="pickers" data-tplpick></div></div>`+
+  `<div><h2>Add to the field</h2><div class="pickers" data-picker></div></div>`+
+  `<div><h2>Playback</h2><div class="row"><button class="chip ink playbtn" data-play>▶ Play</button><button class="chip speedbtn" data-speed>1× speed</button><button class="chip" data-fs="undo" aria-label="Undo">↶</button><button class="chip" data-fs="redo" aria-label="Redo">↷</button></div></div>`+
+  `<div><h2>View <span style="font-weight:400">· pinch to zoom, drag empty space to move</span></h2><div class="pickers" data-fieldpick style="margin-bottom:8px"></div><div class="row"><button class="chip" data-view="full">Full field</button><button class="chip" data-view="inf">Infield</button><button class="chip" data-z="out" aria-label="Zoom out">−</button><button class="chip" data-z="in" aria-label="Zoom in">+</button><button class="chip" data-z="reset">Fit</button></div></div>`;
+$('#fstools').addEventListener('click',e=>{const b=e.target.closest('[data-fs],[data-z]');if(!b)return;
+  if(b.dataset.fs){$('#'+b.dataset.fs).click();return}
+  setMenu(false);const W=cv.clientWidth/2,H=cv.clientHeight/2;
+  if(b.dataset.z==='reset'){resetCam();draw()}else zoomAt(cam.z*(b.dataset.z==='in'?1.4:1/1.4),W,H);
+});
+/* ---------- templates ---------- */
+const P=(l,x,y)=>it('player',x,y,{label:l}),Rn=(l,x,y)=>it('runner',x,y,{label:l}),Co=(x,y,l)=>it('coach',x,y,{label:l||'C'}),Tx=(t,x,y,sz)=>it('text',x,y,{label:t,size:sz||26});
+const POSN={P:[500,639],C:[500,852],'1B':[692,590],'2B':[590,482],SS:[410,482],'3B':[308,590],LF:[250,340],CF:[500,230],RF:[750,340]};
+const nine=(o,skip)=>Object.keys(POSN).filter(k=>!(skip||[]).includes(k)).map(k=>P(k,...((o||{})[k]||POSN[k])));
+const Sp=(x,y,c)=>it('spot',x,y,{color:c||'#ff7a1a'}),Cn=(x,y)=>it('cone',x,y),Z=(x,y,sc,c,l)=>it('zone',x,y,{sc,color:c,label:l});
+const BK=(x,y)=>it('bucket',x,y),HC=()=>Co(462,822);
+const TCATS=[['drills','Practice drills'],['defense','Defensive situations'],['run','Baserunning'],['iq','Baseball IQ'],['warm','Warm-ups'],['other','Other']];
+const catOpts=v=>TCATS.map(([c,n])=>`<option value="${c}"${c===(v||'other')?' selected':''}>${n}</option>`).join('');
+const TPL=[
+/* ---- practice drills ---- */
+ {id:'dp',cat:'drills',n:'Double-play feed',title:'Double-play feed',notes:sample().notes,build:()=>{const x=seedPaths(sample());return{items:x.items,paths:x.paths}}},
+ {id:'horn',cat:'drills',n:'Around the horn',title:'Grounders around the horn',notes:'Coach hits a grounder to third. 3B throws to 2B covering the bag, 2B turns and finishes at first. Rotate the starting fielder every 5 reps.',
+  build:()=>({items:[P('1B',692,590),P('2B',590,482),P('SS',410,482),P('3B',308,590),P('C',500,852),HC(),BK(428,846)],
+   paths:[mk('fgb',482,806,316,600,1),mk('run',590,482,512,462,1),mk('throw',312,584,500,462,2),mk('throw',510,458,686,596,3)]})},
+ {id:'triangle',cat:'drills',n:'Fielding triangle',field:'open',title:'Fielding triangle',notes:'Coach rolls grounders. Fielder makes a triangle with feet and glove, glove out front, funnels to the belly and throws back. Then jogs to the back of the line.',
+  build:()=>({items:[Co(500,300),BK(552,292),P('F1',500,610),P('F2',500,700),P('F3',500,770),Cn(430,600),Cn(570,600),Tx('Glove out front, funnel to the belly',500,140,24)],
+   paths:[mk('roll',500,320,500,590,1),mk('throw',500,598,500,322,2),mk('run',500,610,590,800,3)]})},
+ {id:'block',cat:'drills',n:'Catcher blocking',view:'inf',title:'Catcher blocking',notes:'Coach throws or rolls balls in the dirt to either side. Catcher drops to the knees, angles the chest back to the plate, chin down, and recovers the ball.',
+  build:()=>({items:[P('C',500,830),Co(500,650),BK(546,640),Tx('Block, smother, recover',500,390,26)],
+   paths:[mk('roll',492,668,468,812,1),mk('run',500,830,470,824,1),mk('roll',508,668,534,812,2),mk('run',470,824,532,824,2)]})},
+ {id:'stations',cat:'drills',n:'Hitting stations',field:'open',title:'Hitting stations',notes:'Three groups, 5 minutes per station, then rotate. Station 1: tee work. Station 2: soft toss from the side. Station 3: front toss behind the L-screen.',
+  build:()=>({items:[Tx('1: Tee',230,140),Tx('2: Soft toss',500,140),Tx('3: Front toss',770,140),
+   it('net',230,240,{sc:1.6}),it('tee',230,360),P('H1',200,372),BK(275,385),
+   it('net',500,240,{sc:1.6}),Co(556,360),P('H2',478,372),BK(590,380),
+   it('net',770,200,{sc:1.6}),it('screen',770,320),Co(800,300),P('H3',768,560),BK(830,300),Tx('Rotate every 5 min',500,760,22)],
+   paths:[mk('ffly',222,350,228,258,1),mk('throw',540,360,492,366,1),mk('ffly',476,362,494,262,2),mk('throw',782,340,768,540,1),mk('fgb',768,545,760,225,2),mk('run',290,660,410,660,0),mk('run',590,660,710,660,0)]})},
+ {id:'pen',cat:'drills',n:'Bullpen session',field:'bullpen',title:'Bullpen session',notes:'Two pitchers at a time, 20 pitches each: 10 fastballs, 5 changeups, 5 to a called location. Catchers frame and hold every pitch.',
+  build:()=>({items:[P('P1',360,300),P('P2',640,300),P('C1',360,786),P('C2',640,786),Co(500,540),BK(300,330),BK(700,330),Tx('20 pitches each',500,150)],
+   paths:[mk('throw',360,318,360,764,1),mk('throw',640,318,640,764,1)]})},
+ {id:'cage',cat:'drills',n:'Cage front toss',field:'cage',title:'Cage front toss',notes:'Coach tosses firm from behind the L-screen. Hitter drives the ball back up the middle. 10 swings, then switch.',
+  build:()=>({items:[it('screen',500,430,{sc:1.2}),Co(526,404),BK(570,400),P('H',522,800),Tx('Back up the middle',500,170,24)],
+   paths:[mk('throw',508,446,506,778,1),mk('fgb',506,782,492,200,2)]})},
+/* ---- defensive situations ---- */
+ {id:'bunt',cat:'defense',n:'Bunt, runner on 1st',title:'Bunt coverage, runner on 1st',notes:'Coach rolls a bunt. Corners crash, pitcher fields, 2B covers first, SS covers second. Catcher calls the base. Take the sure out at first.',
+  build:()=>({items:[P('P',500,639),P('C',500,852),P('1B',704,632),P('2B',590,482),P('SS',410,482),P('3B',308,590),Rn('R1',636,586),Rn('B',470,815),Co(545,835),it('ball',522,806),Tx('Sacrifice bunt',500,330)],
+   paths:[mk('roll',522,800,540,722,1),mk('run',704,632,612,700,1),mk('run',308,590,398,702,1),mk('run',500,639,530,708,1),mk('run',590,482,664,612,1),mk('run',410,482,490,462,1),mk('run',636,586,518,470,1),mk('run',470,815,656,642,1),mk('throw',532,712,660,620,2)]})},
+ {id:'relay',cat:'defense',n:'Relay to 3rd',title:'Relay to third',notes:'Ball down the left-field line. LF gets to it, SS goes out to line up the relay, 2B trails, P backs up third. Hit the relay chest-high, glove-side turn, strike to third.',
+  build:()=>({items:[...nine(),Rn('R1',680,612),HC(),Tx('Hit the cutoff',500,150)],
+   paths:[mk('ffly',480,805,205,315,1),mk('run',250,340,212,318,1),mk('run',410,482,302,424,1),mk('run',590,482,352,452,1),mk('run',308,590,322,614,1),mk('run',500,639,280,700,1),mk('run',680,612,512,458,1),mk('throw',212,318,298,420,2),mk('run',512,458,338,618,2),mk('throw',304,428,320,606,3)]})},
+ {id:'cuthome',cat:'defense',n:'Cutoff to home',title:'Single to center, runner on 2nd',notes:'CF charges and throws home. 1B is the cutoff, lined up between CF and the plate. 2B covers first, SS covers second, pitcher backs up home. Catcher calls "cut" or lets it through.',
+  build:()=>({items:[...nine(),Rn('R2',472,470),HC(),Tx('Cutoff to home',500,150)],
+   paths:[mk('fgb',484,806,500,305,1),mk('run',500,230,500,300,1),mk('run',692,590,514,700,1),mk('run',590,482,668,612,1),mk('run',410,482,494,462,1),mk('run',500,639,566,886,1),mk('run',472,470,336,622,1),mk('throw',500,300,505,775,2),mk('run',336,622,490,792,2)]})},
+ {id:'dcut',cat:'defense',n:'Double cut (gap)',title:'Double cut, ball in the gap',notes:'Ball in the right-center gap. 2B goes out as the lead relay, SS trails 30 feet behind to back up and call the base. 3B covers the bag, pitcher backs up third.',
+  build:()=>({items:[...nine(),Rn('R1',680,612),HC(),Tx('Double cut',500,120)],
+   paths:[mk('ffly',484,806,640,205,1),mk('run',500,230,628,212,1),mk('run',750,340,655,232,1),mk('run',590,482,592,332,1),mk('run',410,482,560,372,1),mk('run',680,612,506,458,1),mk('run',308,590,320,614,1),mk('run',500,639,284,702,1),mk('throw',628,212,592,334,2),mk('run',506,458,336,620,2),mk('throw',592,332,324,610,3)]})},
+ {id:'pickle',cat:'defense',n:'Rundown',title:'Rundown between 1st and 2nd',notes:'Run the runner back toward the base he came from. Ball held up and visible, one or two throws max. The fielder who throws peels off to the side.',
+  build:()=>({items:[P('1B',668,620),P('2B',510,462),P('P',710,660),P('SS',478,432),Rn('R1',598,545),Tx('Pickle',600,390)],
+   paths:[mk('run',668,620,632,588,1),mk('run',598,545,558,510,1),mk('throw',626,580,522,470,2),mk('run',510,462,548,502,3)]})},
+ {id:'firstthird',cat:'defense',n:'1st & 3rd steal',title:'1st and 3rd double steal',notes:'Runner on first steals. Catcher throws through toward second. 2B is the cut man in front of the bag, reading the runner at third: if he breaks for home, cut it and throw home. SS covers second.',
+  build:()=>({items:[...nine({'1B':[700,605]}),Rn('R1',652,598),Rn('R3',362,668),Tx('1st & 3rd double steal',500,150)],
+   paths:[mk('throw',500,652,500,835,1),mk('run',652,598,512,462,1),mk('run',590,482,512,532,1),mk('run',410,482,494,460,1),mk('throw',500,840,504,470,2),mk('run',362,668,406,712,2)]})},
+ {id:'infieldin',cat:'defense',n:'Infield in',title:'Infield in, runner on 3rd',notes:'Fewer than two outs, run matters. Infield plays in on the grass and throws home on contact. Catcher sets up in front of the plate for the tag.',
+  build:()=>({items:[...nine({'1B':[655,645],'2B':[560,560],SS:[440,560],'3B':[338,612]}),Rn('R3',364,664),Tx('Infield in',500,330)],
+   paths:[mk('fgb',484,806,448,572,1),mk('run',364,664,488,790,1),mk('run',500,852,500,812,1),mk('throw',442,566,496,800,2)]})},
+ {id:'pickoff',cat:'defense',n:'Pickoff at 1st',title:'Pickoff at first',notes:'1B holds the runner with the right foot against the bag. Pitcher steps off or spins and throws chest-high to the glove-side corner of the bag. RF and 2B shade over to back up.',
+  build:()=>({items:[...nine({'1B':[690,622]}),Rn('R1',640,592),Tx('Pickoff to 1st',500,330)],
+   paths:[mk('throw',510,632,684,620,1),mk('run',640,592,670,616,1),mk('run',750,340,742,520,1),mk('run',590,482,636,540,1)]})},
+/* ---- baserunning ---- */
+ {id:'first3',cat:'run',n:'First to third',title:'Baserunning: first to third',notes:'Single to right field. Runner reads the ball off the bat, rounds second hard, and picks up the third-base coach. RF throws to third, 3B covers the bag.',
+  build:()=>({items:[Rn('R1',680,612),P('RF',750,340),P('3B',308,590),Co(268,690),Sp(522,452),Tx('Pick up the coach',300,760,22)],
+   paths:[mk('fgb',484,806,722,384,1),mk('run',750,340,726,378,1),mk('run',308,590,318,614,1),mk('run',680,612,516,462,1),mk('run',516,462,338,620,2),mk('throw',720,384,340,620,2)]})},
+ {id:'leads',cat:'run',n:'Leads at 1st',view:'inf',title:'Primary and secondary leads',notes:'Primary lead: three shuffles, weight on the balls of the feet, eyes on the pitcher. On the pitch to the plate, two hard shuffles into the secondary lead and read the ball.',
+  build:()=>({items:[P('P',500,639),P('1B',712,598),Rn('R1',670,634),Co(742,668),Sp(616,592),Sp(572,556,'#d6312b'),Tx('Primary, then secondary',500,370,24)],
+   paths:[mk('run',670,634,618,594,1),mk('throw',500,652,500,835,2),mk('run',618,594,574,558,2)]})},
+ {id:'steal',cat:'run',n:'Steal of 2nd',title:'Steal of second',notes:'Go on the pitcher\'s first move to the plate. Crossover step, low and hard, eyes on the bag, slide feet-first to the back corner. SS covers with a right-handed hitter, CF and 2B back up.',
+  build:()=>({items:[...nine(),Rn('R1',640,592),Tx('Steal of 2nd',500,330)],
+   paths:[mk('throw',500,652,500,835,1),mk('run',640,592,508,462,1),mk('run',410,482,494,462,1),mk('run',590,482,540,420,1),mk('run',500,230,500,350,1),mk('throw',500,840,500,470,2)]})},
+ {id:'tagup',cat:'run',n:'Tag up from 3rd',title:'Tag up from third',notes:'Fly ball with fewer than two outs. Runner gets back to the bag, faces the ball, and leaves on the catch. Third-base coach can call "go" on the catch.',
+  build:()=>({items:[...nine(),Rn('R3',330,632),Co(268,690),Tx('Tag up from 3rd',500,150)],
+   paths:[mk('ffly',484,806,262,330,1),mk('run',250,340,262,330,1),mk('run',330,632,488,792,2),mk('throw',262,330,494,786,2)]})},
+ {id:'score2',cat:'run',n:'Score from 2nd',title:'Score from second on a single',notes:'Runner reads the ball through the infield, rounds third hard, and reads the third-base coach. Catcher straddles the plate, 1B or 3B cuts depending on the field.',
+  build:()=>({items:[...nine(),Rn('R2',476,470),Co(268,690),Tx('Score from 2nd on a single',500,150)],
+   paths:[mk('fgb',484,806,300,372,1),mk('run',250,340,300,368,1),mk('run',476,470,336,622,1),mk('run',336,622,490,794,2),mk('throw',300,368,496,786,2)]})},
+ {id:'runthrough',cat:'run',n:'Run through 1st',title:'Run through first base',notes:'Batter runs hard through the front of the bag, eyes on the bag, and breaks down a few steps past it. No sliding into first. Look right for an overthrow.',
+  build:()=>({items:[...nine(),Rn('B',470,815),Co(736,652),Cn(726,570),Tx('Run through 1st',500,330)],
+   paths:[mk('fgb',484,806,412,498,1),mk('run',470,815,724,574,1),mk('throw',412,492,686,596,2)]})},
+ {id:'gbread',cat:'run',n:'Ground-ball reads',title:'Ground-ball reads, runner on 2nd',notes:'Runner on second with nobody forcing him. Ball hit to his right side (to 2B or 1B): go to third. Ball hit in front of him (to SS or 3B): hold.',
+  build:()=>({items:[...nine(),Rn('R2',474,472),Tx('Ball to your right: go',500,140,24),Tx('Ball in front of you: hold',500,180,24)],
+   paths:[mk('fgb',484,806,598,500,1),mk('run',590,482,598,500,1),mk('run',474,472,336,622,1),mk('throw',598,500,686,596,2)]})},
+/* ---- baseball IQ ---- */
+ {id:'priority',cat:'iq',n:'Pop-up priority',title:'Pop-up and fly-ball priority',notes:'Outfielders have priority over infielders: coming in is easier than going back. CF over the corners. SS and 2B over the corners. 3B and 1B over the catcher and pitcher. Call it three times; the other player peels off.',
+  build:()=>({items:[...nine(),Z(500,290,2.2,'#1f5fd6','Outfield has priority'),Z(500,520,1.1,'#f2b705','SS & 2B'),Z(380,740,.9,'#d6312b','3B'),Z(620,740,.9,'#d6312b','1B'),Tx('CF > LF/RF > SS/2B > 3B/1B > C > P',500,100,22)],paths:[]})},
+ {id:'fly',cat:'iq',n:'Fly-ball communication',title:'Outfield fly-ball priority',notes:'Coach hits fly balls into the gaps. Center fielder has priority: call it loud three times. Corner outfielder peels off and backs up.',
+  build:()=>({items:[P('LF',250,340),P('CF',500,230),P('RF',750,340),Co(470,820),BK(436,842),Tx('CF has priority',500,120)],
+   paths:[mk('ffly',482,805,386,292,1),mk('run',500,230,394,284,1),mk('run',250,340,350,322,1),mk('run',750,340,640,300,1)]})},
+ {id:'backups',cat:'iq',n:'Backups',title:'Backing up throws',notes:'Every throw has a backup. On a ground ball to the left side with nobody on, RF backs up first from deep, and the catcher runs down the line to back up first too.',
+  build:()=>({items:[...nine(),HC(),Tx('Every throw has a backup',500,150)],
+   paths:[mk('fgb',484,806,412,498,1),mk('throw',412,492,686,596,2),mk('run',750,340,742,612,2),mk('run',500,852,712,700,2)]})},
+ {id:'pcover',cat:'iq',n:'Pitcher covers 1st',title:'Pitcher covers first',notes:'Any ball hit to the right side: the pitcher breaks for first. Run to a spot on the line a few steps before the bag, then up the line. 1B gives an underhand flip chest-high.',
+  build:()=>({items:[...nine(),HC(),Tx('Ball to the right side: P covers 1st',500,150,24)],
+   paths:[mk('fgb',484,806,712,570,1),mk('run',692,590,710,572,1),mk('run',500,639,642,668,1),mk('run',642,668,668,632,2),mk('throw',710,572,670,626,3)]})},
+ {id:'depths',cat:'iq',n:'Infield depths',title:'Infield depths',notes:'Normal depth: deepest range. Double-play depth (yellow): a few steps in and toward second to turn two. Infield in (red): on the edge of the grass to cut off a run at home.',
+  build:()=>({items:[...nine(),Sp(438,512,'#f2b705'),Sp(562,512,'#f2b705'),Sp(450,568,'#d6312b'),Sp(550,568,'#d6312b'),Sp(348,626,'#d6312b'),Sp(652,626,'#d6312b'),Tx('Yellow: double-play depth',500,140,22),Tx('Red: infield in',500,178,22)],paths:[]})},
+/* ---- warm-ups ---- */
+ {id:'dynamic',cat:'warm',n:'Dynamic warm-up',field:'open',title:'Dynamic warm-up lines',notes:'Four lines, down and back for each: high knees, butt kicks, carioca, A-skips, lunges with a twist, then two build-up sprints.',
+  build:()=>{const xs=[260,420,580,740];return{items:[...xs.flatMap((x,i)=>[Cn(x,200),Cn(x,700),P('L'+(i+1),x,760)]),Tx('Dynamic warm-up',500,120),Tx('High knees, butt kicks, carioca, A-skips',500,850,20)],
+   paths:xs.map(x=>mk('run',x,742,x,215,1))}}},
+ {id:'throwlines',cat:'warm',n:'Partner throwing',field:'open',title:'Partner throwing progression',notes:'Pairs face each other. Progression: wrist flips, one knee, step-behind, then full throws, backing up as arms loosen. Hit your partner in the chest.',
+  build:()=>{const xs=[200,350,500,650,800];return{items:[...xs.flatMap((x,i)=>[P('A'+(i+1),x,300),P('B'+(i+1),x,620)]),Tx('Partner throwing',500,140),Tx('Wrist, knee, step-behind, full',500,760,22)],
+   paths:xs.flatMap(x=>[mk('throw',x,318,x,600,1),mk('throw',x,602,x,320,2)])}}},
+ {id:'agility',cat:'warm',n:'Agility circuit',field:'open',title:'Agility circuit',notes:'Ladder (quick feet), then over the hurdles, then the cone weave. Walk back and repeat. 3 to 4 rounds.',
+  build:()=>({items:[it('ladder',250,480),P('A',250,580),it('hurdle',480,300),it('hurdle',560,300),it('hurdle',640,300),Cn(740,380),Cn(800,460),Cn(740,540),Cn(800,620),Tx('Agility circuit',500,130)],
+   paths:[mk('run',250,562,250,420,1),mk('run',250,420,430,300,2),mk('run',430,300,690,300,3),mk('run',690,300,770,640,4)]})},
+ {id:'relayrace',cat:'warm',n:'Base-running relay',title:'Base-running relay',notes:'Two teams, one starting at home and one at second. Each runner goes all the way around, touching every base, and tags the next runner. First team done wins.',
+  build:()=>({items:[Rn('A',472,814),Rn('B',516,438),Tx('Base-running relay',500,150)],
+   paths:[mk('run',472,814,668,630,1),mk('run',516,438,334,616,1),mk('run',668,630,506,458,2),mk('run',334,616,492,796,2)]})}
+];
+function applyTpl(id){const t=TPL.find(x=>x.id===id);if(!t)return;const d=t.build();snap();stopAnimIf();
+  S={title:t.title,notes:t.notes,view:t.view||'full',field:t.field||'baseball',items:d.items,paths:d.paths,libId:null,sample:false,cat:t.cat};
+  sel=null;mode='select';resetCam();saveLocal();draw();panel();syncUI();renderLib();toast(t.n+' loaded · Undo to go back')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tpl]');if(!b)return;if(isFS())setMenu(false);applyTpl(b.dataset.tpl)});
+
+let TIC={};const UIC=new Map();
+function drillIcon(d){const key=d.id+':'+d.updated;if(UIC.has(key))return UIC.get(key);let st;try{st=JSON.parse(d.data)}catch(e){return''}
+  const keep=S;S={field:st.field||'baseball',items:st.items||[],paths:st.paths||[]};const cn=document.createElement('canvas');cn.width=cn.height=96;const c=cn.getContext('2d');
+  c.beginPath();rr(c,0,0,96,96,16);c.clip();try{render(c,96,96,{x:130,y:170,w:740,h:740},0,0,false)}catch(e){}S=keep;const u=cn.toDataURL();UIC.set(key,u);return u}
+function renderTplPickers(){
+  document.querySelectorAll('[data-tplpick]').forEach(box=>{
+    const op=box.querySelector('.picker.open'),open=op&&op.dataset.cat;
+    box.innerHTML=TCATS.map(([c,cn])=>{const L=TPL.filter(t=>t.cat===c),M=lib.filter(d=>(d.cat||'other')===c).sort((a,b)=>String(a.title||'').localeCompare(String(b.title||'')));
+      if(!L.length&&!M.length)return'';
+      const cnt=(M.length?M.length+' yours'+(L.length?' · ':''):'')+(L.length||'');
+      return`<div class="picker${open===c?' open':''}" data-cat="${c}"><button class="pk-btn" aria-expanded="${open===c}"><span>${cn}</span><span class="pk-c">${cnt} ▾</span></button><div class="pk-list">${M.length?`<p class="pk-h">Your drills</p>${M.map(d=>`<button class="pk-item" data-utpl="${esc(d.id)}" title="${esc(d.title||'Untitled drill')}"><img alt="" src="${drillIcon(d)}">${esc(d.title||'Untitled drill')}</button>`).join('')}${L.length?'<p class="pk-h">Templates</p>':''}`:''}${L.map(t=>`<button class="pk-item" data-tpl="${t.id}" title="${esc(t.title)}"><img alt="" src="${TIC[t.id]||''}">${esc(t.n)}</button>`).join('')}</div></div>`}).join('');
+  });
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-utpl]');if(!b)return;const d=lib.find(x=>x.id===b.dataset.utpl);if(!d)return;let st;try{st=JSON.parse(d.data)}catch(err){toast('That drill could not be opened');return}
+  if(isFS())setMenu(false);snap();stopAnimIf();
+  S=Object.assign({title:'',notes:'',view:'full',field:'baseball',items:[],paths:[]},st,{libId:null,sample:false,cat:d.cat||'other'});if(!VIEWS[S.view])S.view='full';
+  sel=null;mode='select';resetCam();saveLocal();draw();panel();syncUI();renderLib();toast('New drill from “'+(d.title||'Untitled drill')+'” · Undo to go back')});
+
+/* ---------- element picker ---------- */
+const PICK=[['People',[['player','Player'],['runner','Runner'],['coach','Coach']]],
+  ['Balls and markers',[['ball','Ball'],['bucket','Bucket'],['cone','Cone'],['spot','Spot'],['zone','Zone'],['text','Text']]],
+  ['Equipment',[['tee','Tee'],['screen','L-screen'],['machine','Machine'],['net','Net'],['base','Base'],['plate','Plate'],['ladder','Ladder'],['hurdle','Hurdle']]],
+  ['Paths',[['path:run','Run'],['path:throw','Throw'],['path:roll','Rolled GB'],['path:fgb','Hit GB'],['path:toss','Tossed fly'],['path:ffly','Hit fly']]]];
+const ICON_SIZE={player:50,coach:54,runner:58,ball:24,cone:36,bucket:38,text:72};
+function icon(key){
+  const cn=document.createElement('canvas');cn.width=cn.height=96;const c=cn.getContext('2d');
+  c.beginPath();rr(c,0,0,96,96,16);c.fillStyle='#3b9446';c.fill();c.translate(48,48);
+  if(key.startsWith('path:')){const t=key.slice(5),p={t,x1:-28,y1:14,x2:28,y2:-10,cx:0,cy:2,step:0};
+    if(T[t].s==='arc'){p.y1=16;p.y2=10;p.cy=-44}c.scale(1.25,1.25);drawPath(c,p)}
+  else{const o=it(key,0,0,{label:{player:'SS',runner:'R1',coach:'C',text:'Text'}[key]||''}),b=EQ[key];if(key==='zone')o.color='#ffd23f';
+    const sz=b?(key==='zone'?128:Math.max(b.w,b.h)+6):ICON_SIZE[key]||50;const sc=Math.min(2.4,74/sz);c.scale(sc,sc);drawItem(c,o,false)}
+  return cn.toDataURL();
+}
+function buildPickers(){
+  const ic={};PICK.forEach(([,l])=>l.forEach(([k])=>{ic[k]=icon(k)}));
+  const fic={};Object.keys(FIELDS).forEach(k=>{const cn=document.createElement('canvas');cn.width=cn.height=96;const c=cn.getContext('2d');
+    c.beginPath();rr(c,0,0,96,96,16);c.clip();c.setTransform(.096,0,0,.096,0,5);field(c,k);fic[k]=cn.toDataURL()});
+  const tic={},keepS=S;
+  TPL.forEach(t=>{const d=t.build();S={field:t.field||'baseball',items:d.items,paths:d.paths};const cn=document.createElement('canvas');cn.width=cn.height=96;const c=cn.getContext('2d');
+    c.beginPath();rr(c,0,0,96,96,16);c.clip();render(c,96,96,{x:130,y:170,w:740,h:740},0,0,false);tic[t.id]=cn.toDataURL()});
+  S=keepS;
+  TIC=tic;try{renderTplPickers()}catch(e){}
+  document.querySelectorAll('[data-fieldpick]').forEach(box=>{
+    box.innerHTML=`<div class="picker"><button class="pk-btn" aria-expanded="false"><span>Field type</span><span class="pk-c"><span class="fp-cur">Baseball</span> ▾</span></button><div class="pk-list">${Object.keys(FIELDS).map(k=>`<button class="pk-item" data-field="${k}" title="${FIELDS[k].n}"><img alt="" src="${fic[k]}">${FIELDS[k].s}</button>`).join('')}</div></div>`;
+  });
+  document.querySelectorAll('[data-picker]').forEach(box=>{
+    box.innerHTML=PICK.map(([g,l])=>`<div class="picker"><button class="pk-btn" aria-expanded="false"><span>${g}</span><span class="pk-c">${l.length} ▾</span></button><div class="pk-list">${l.map(([k,n])=>`<button class="pk-item" ${k.startsWith('path:')?`data-mode="${k.slice(5)}" title="${T[k.slice(5)].n}"`:`data-add="${k}"`}><img alt="" src="${ic[k]}">${esc(n)}</button>`).join('')}</div></div>`).join('');
+  });
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-field]');if(!b)return;const f=b.dataset.field;
+  if((S.field||'baseball')===f)return;snap();S.field=f;resetCam();done();toast(FIELDS[f].n)});
+document.addEventListener('click',e=>{
+  const pb=e.target.closest('.pk-btn');
+  if(pb){const pk=pb.parentElement,on=!pk.classList.contains('open');pk.parentElement.querySelectorAll('.picker.open').forEach(x=>{x.classList.remove('open');x.querySelector('.pk-btn').setAttribute('aria-expanded','false')});pk.classList.toggle('open',on);pb.setAttribute('aria-expanded',String(on));return}
+  const pi=e.target.closest('.pk-item');
+  if(pi){const pk=pi.closest('.picker');pk.classList.remove('open');pk.querySelector('.pk-btn').setAttribute('aria-expanded','false')}
+});
+buildPickers();
+const isFS=()=>document.body.classList.contains('fs');
+const menuOpen=()=>document.body.classList.contains('menu');
+function setMenu(on){document.body.classList.toggle('menu',on);$('#toolsBtn').setAttribute('aria-expanded',on)}
+function toolsLabel(){$('#toolsBtn').textContent=getSel()?'✎ Edit ▾':'☰ Tools ▾'}
+function setFS(on){
+  document.body.classList.toggle('fs',on);$('#fsTog').checked=on;setMenu(false);resetCam();pinch=null;ptrs.clear();drag=null;
+  if(on)$('#fsbar').prepend($('#insp'));else $('#sampleNote').after($('#insp'));
+  try{
+    if(on&&!document.fullscreenElement&&$('#stage').requestFullscreen)$('#stage').requestFullscreen().catch(()=>{});
+    else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  }catch(e){}
+  draw();
+}
+$('#fsTog').addEventListener('change',e=>setFS(e.target.checked));
+$('#toolsBtn').addEventListener('click',()=>setMenu(!menuOpen()));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&isFS())setFS(false)});
+$('#defense').addEventListener('click',()=>{snap();
+  [['P',500,639],['C',500,852],['1B',692,590],['2B',590,482],['SS',410,482],['3B',308,590],['LF',250,340],['CF',500,230],['RF',750,340]].forEach(([l,x,y])=>S.items.push(it('player',x,y,{label:l})));done();toast('Nine fielders added')});
+let clrT;
+$('#clear').addEventListener('click',e=>{const b=e.currentTarget;
+  if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to clear';b.classList.add('red');clrT=setTimeout(()=>{delete b.dataset.arm;b.textContent='Clear field';b.classList.remove('red')},3000);return}
+  clearTimeout(clrT);delete b.dataset.arm;b.textContent='Clear field';b.classList.remove('red');
+  snap();S.items=[];S.paths=[];S.sample=false;sel=null;if(S.title==='Double-play feed')S.title='';if(S.notes&&S.notes.startsWith('Coach hits a grounder to SS'))S.notes='';done();
+});
+$('#undo').addEventListener('click',()=>{if(!undo.length)return;redo.push(JSON.stringify(S));const keep=S.libId;S=JSON.parse(undo.pop());if(keep)S.libId=keep;sel=null;save();draw();panel();syncUI()});
+$('#redo').addEventListener('click',()=>{if(!redo.length)return;undo.push(JSON.stringify(S));const keep=S.libId;S=JSON.parse(redo.pop());if(keep)S.libId=keep;sel=null;save();draw();panel();syncUI()});
+$('#title').addEventListener('focus',snap);$('#notes').addEventListener('focus',snap);
+$('#title').addEventListener('input',e=>{S.title=e.target.value;S.sample=false;save();syncUI()});
+$('#notes').addEventListener('input',e=>{S.notes=e.target.value;S.sample=false;save();syncUI()});
+document.addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();const bt=document.querySelector('#insp [data-a=del]');bt&&bt.click()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'#redo':'#undo').click()}
+  else if(e.key==='Escape'&&anim){stopAnim()}
+  else if(e.key==='Escape'){if(menuOpen())setMenu(false);else if(isFS()&&mode==='select'&&!sel)setFS(false);sel=null;setMode('select');draw()}
+});
+
+/* ---------- export ---------- */
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
+function wrap(c,txt,w){const out=[];String(txt).split('\n').forEach(par=>{let line='';par.split(/\s+/).forEach(word=>{const t=line?line+' '+word:word;if(c.measureText(t).width>w&&line){out.push(line);line=word}else line=t});out.push(line)});while(out.length&&!out[out.length-1])out.pop();return out}
+function buildImage(){
+  const Wd=1600,V=VIEWS[S.view],fh=Math.round(Wd*V.h/V.w),pad=60;
+  const m=document.createElement('canvas').getContext('2d');m.font='400 30px Barlow,sans-serif';
+  const lines=S.notes?wrap(m,S.notes,Wd-2*pad):[];
+  const used=Object.keys(T).filter(k=>S.paths.some(p=>p.t===k));
+  const legH=used.length?Math.ceil(used.length/3)*58+36:0,notesH=lines.length?lines.length*42+30:0;
+  const Hh=150+fh+legH+notesH+40;
+  const cn=document.createElement('canvas');cn.width=Wd;cn.height=Hh;const c=cn.getContext('2d');
+  c.fillStyle='#fff';c.fillRect(0,0,Wd,Hh);
+  c.fillStyle='#13201a';c.font=`700 64px ${FONT}`;c.textBaseline='alphabetic';c.textAlign='left';c.fillText(S.title||'Baseball drill',pad,92);
+  c.fillStyle='#d6312b';c.fillRect(pad,114,90,7);
+  render(c,Wd,fh,V,0,150,false);c.setTransform(1,0,0,1,0,0);
+  let y=150+fh+48;const colW=(Wd-2*pad)/3;
+  used.forEach((k,i)=>{const x=pad+(i%3)*colW,yy=y+Math.floor(i/3)*58;
+    c.setTransform(1,0,0,1,0,0);c.beginPath();rr(c,x,yy-22,130,44,8);c.fillStyle='#2f7a3a';c.fill();
+    const p={t:k,x1:x+16,y1:yy+(T[k].s==='arc'?10:0),x2:x+112,y2:yy+(T[k].s==='arc'?6:0),cx:x+62,cy:T[k].s==='arc'?yy-26:yy,step:0};
+    c.save();c.beginPath();c.rect(x,yy-22,130,44);c.clip();drawPath(c,Object.assign({},p,T[k].bat?{x1:x+30}:{}));c.restore();
+    c.fillStyle='#13201a';c.font='600 28px Barlow,sans-serif';c.textBaseline='middle';c.fillText(T[k].n,x+146,yy+1)});
+  y+=legH;c.fillStyle='#13201a';c.font='400 30px Barlow,sans-serif';c.textBaseline='alphabetic';
+  lines.forEach((l,i)=>c.fillText(l,pad,y+10+i*42));
+  return cn;
+}
+$('#export').addEventListener('click',()=>{
+  sel=null;panel();draw();
+  const cn=buildImage(),name=((S.title||'baseball-drill').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'baseball-drill')+'.png';
+  const show=()=>{$('#outImg').src=cn.toDataURL('image/png');$('#modal').hidden=false;$('#closeModal').focus()};
+  cn.toBlob(async blob=>{
+    if(dl&&blob){try{await dl.save({filename:name,data:blob});toast('Image saved');return}catch(err){}}
+    show();
+  },'image/png');
+});
+$('#closeModal').addEventListener('click',()=>{$('#modal').hidden=true});
+if(EMBED){$('#toDrill').hidden=false;$('#toDrill').addEventListener('click',()=>{
+  if(!S.items.length&&!S.paths.length){toast('Draw something on the field first');return}
+  sel=null;panel();draw();
+  const cn=buildImage();
+  try{window.parent.postMessage({type:'dugout:diagram',image:cn.toDataURL('image/png'),title:S.title||'',notes:S.notes||''},location.origin==='null'?'*':location.origin)}catch(e){toast('Could not send the diagram')}
+})}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
+
+/* ---------- drill library ---------- */
+const LKEY='drillmaker-lib-v1';
+let lib=[],cloud=null,libT,libBusy=false,libAgain=false;
+try{lib=JSON.parse(localStorage.getItem(LKEY))||[]}catch(e){lib=[]}
+const core=()=>({title:S.title||'',notes:S.notes||'',view:S.view,field:ftype(S.field),items:S.items,paths:S.paths});
+function saveLocalLib(){try{localStorage.setItem(LKEY,JSON.stringify(lib))}catch(e){}}
+async function writeDrill(id,rec){
+  if(cloud){await cloud.doc(id).set(rec)}
+  else{lib=lib.filter(d=>d.id!==id).concat([Object.assign({id},rec)]);saveLocalLib();renderLib()}
+}
+function recNow(){return{title:S.title||'Untitled drill',updated:Date.now(),data:JSON.stringify(core()),cat:S.cat||'other'}}
+function schedLib(){if(!S||!S.libId)return;clearTimeout(libT);libT=setTimeout(pushLib,1200)}
+async function pushLib(){
+  if(!S.libId)return;if(libBusy){libAgain=true;return}libBusy=true;
+  try{await writeDrill(S.libId,recNow())}catch(e){toast(e&&e.code==='quota_exceeded'?'Storage full: delete some drills':'Could not save the drill')}
+  libBusy=false;if(libAgain){libAgain=false;pushLib()}
+}
+const when=n=>{if(!n)return'';const d=new Date(n);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
+function renderLib(){
+  const row=d=>`<div class="lib-row${d.id===S.libId?' cur':''}"><button class="lib-open" data-lib="open" data-id="${esc(d.id)}"><b>${esc(d.title||'Untitled drill')}</b><small>${d.id===S.libId?'Open now · ':''}${esc(when(d.updated))}</small></button><div class="lib-ctl"><select data-catof="${esc(d.id)}" aria-label="Category">${catOpts(d.cat)}</select><button class="chip sm" data-lib="copy" data-id="${esc(d.id)}">Copy</button><button class="chip sm" data-lib="del" data-id="${esc(d.id)}">Delete</button></div></div>`;
+  const L=[...lib].sort((a,b)=>(b.updated||0)-(a.updated||0));
+  $('#libList').innerHTML=L.length?TCATS.map(([c,n])=>{const g=L.filter(d=>(d.cat||'other')===c);return g.length?`<p class="lib-grp">${n}</p>${g.map(row).join('')}`:''}).join(''):'<p class="libstat">No saved drills yet. Name your drill at the top, then tap Save.</p>';
+  const sb=$('#saveLib');sb.textContent=S.libId?'Save as a copy':'Save to my drills';sb.classList.toggle('red',!S.libId);
+  $('#curCat').innerHTML=catOpts(S.cat);
+  $('#libStat').textContent=(S.libId?'This drill saves automatically as you work. ':'')+(cloud?'Drills are stored in your Claude account, so they show up on any device.':'Drills are stored on this device.');
+  renderTplPickers();
+}
+$('#libList').addEventListener('change',async e=>{const sl=e.target.closest('[data-catof]');if(!sl)return;const id=sl.dataset.catof,d=lib.find(x=>x.id===id);if(!d)return;
+  try{await writeDrill(id,{title:d.title,updated:d.updated||Date.now(),data:d.data,cat:sl.value});if(id===S.libId){S.cat=sl.value;saveLocal()}toast('Moved to '+TCATS.find(t=>t[0]===sl.value)[1]);renderLib()}catch(err){toast('Could not change the category')}});
+$('#curCat').addEventListener('change',e=>{S.cat=e.target.value;save();if(!S.libId)toast('Category set. Save the drill to file it there.')});
+function arm(b,label){if(b.dataset.arm)return true;b.dataset.arm=1;const old=b.textContent;b.textContent=label;setTimeout(()=>{delete b.dataset.arm;b.textContent=old},3000);return false}
+function loadState(st,libId){stopAnimIf();S=Object.assign({title:'',notes:'',view:'full',field:'baseball',items:[],paths:[]},st,{libId,sample:false});if(!VIEWS[S.view])S.view='full';
+  undo=[];redo=[];sel=null;mode='select';resetCam();saveLocal();draw();panel();syncUI();renderLib()}
+function stopAnimIf(){if(anim){anim=null;setPlayUI()}}
+$('#libList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-lib]');if(!b)return;const id=b.dataset.id,d=lib.find(x=>x.id===id);if(!d)return;
+  if(b.dataset.lib==='open'){
+    if(!S.libId&&(S.items.length||S.paths.length)&&!S.sample&&!b.dataset.arm){
+      b.dataset.arm=1;$('#libStat').textContent='Your current drill is not saved. Tap the drill again to open it anyway, or Save first.';setTimeout(()=>{delete b.dataset.arm;renderLib()},4000);return}
+    let st;try{st=JSON.parse(d.data)}catch(err){toast('That drill could not be opened');return}
+    loadState(Object.assign(st,{cat:d.cat||'other'}),id);toast('Opened “'+(d.title||'Untitled drill')+'”');window.scrollTo({top:0,behavior:'smooth'});
+  }else if(b.dataset.lib==='copy'){
+    try{await writeDrill(uid(),{title:(d.title||'Untitled drill')+' (copy)',updated:Date.now(),data:d.data,cat:d.cat||'other'});toast('Copy saved')}catch(err){toast('Could not copy')}
+  }else if(b.dataset.lib==='del'){
+    if(!arm(b,'Tap to delete'))return;
+    try{if(cloud)await cloud.doc(id).delete();else{lib=lib.filter(x=>x.id!==id);saveLocalLib()}
+      if(S.libId===id){S.libId=null;saveLocal()}renderLib();toast('Drill deleted')}catch(err){toast('Could not delete')}
+  }
+});
+$('#saveLib').addEventListener('click',async()=>{
+  const copy=!!S.libId;S.libId=uid();if(copy)S.title=(S.title||'Untitled drill')+' (copy)';if(!S.title)S.title='Untitled drill';S.sample=false;
+  saveLocal();syncUI();
+  try{await writeDrill(S.libId,recNow());renderLib();toast(copy?'Saved as a copy':'Saved to My drills');if(S.title==='Untitled drill'){$('#title').focus();$('#title').select()}}
+  catch(err){S.libId=null;renderLib();toast('Could not save the drill')}
+});
+$('#newDrill').addEventListener('click',e=>{
+  if(!S.libId&&(S.items.length||S.paths.length)&&!S.sample&&!arm(e.currentTarget,'Not saved. Tap again'))return;
+  loadState({view:S.view,field:S.field,cat:'other'},null);$('#title').focus();
+});
+async function initCloud(){
+  try{
+    if(!(window.claude&&claude.use))return;
+    const[db,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!u)return;
+    const id=await u.id();if(!id)return;
+    const col=db.doc('data/users/'+id+'/lists').collection('diagrams');let migrated=false;
+    col.onSnapshot(snap=>{
+      if(!cloud){cloud=col}
+      lib=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
+      if(!snap.metadata.fromCache&&!migrated){migrated=true;let loc=[];try{loc=JSON.parse(localStorage.getItem(LKEY))||[]}catch(e){}
+        const have=new Set(lib.map(x=>x.id));
+        (async()=>{for(const d of loc){if(!have.has(d.id)){try{await col.doc(d.id).set({title:d.title,updated:d.updated,data:d.data,cat:d.cat||'other'})}catch(e){return}}}try{localStorage.removeItem(LKEY)}catch(e){}})();}
+      renderLib();
+    },()=>{cloud=null;try{lib=JSON.parse(localStorage.getItem(LKEY))||[]}catch(e){lib=[]}renderLib()});
+  }catch(e){}
+}
+
+/* ---------- tabs ---------- */
+function setTab(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===t)));document.querySelectorAll('.tabp').forEach(p=>{p.hidden=p.dataset.p!==t});try{localStorage.setItem('drillmaker-tab',t)}catch(e){}}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
+{let t='build';try{t=localStorage.getItem('drillmaker-tab')||'build'}catch(e){}setTab(['build','notes','drills'].includes(t)?t:'build')}
+
+/* ---------- start ---------- */
+S=load();if(!VIEWS[S.view])S.view='full';
+ro.observe(cv);syncUI();panel();draw();renderLib();setPlayUI();initCloud();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{buildPickers();syncUI();draw()});
+try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
