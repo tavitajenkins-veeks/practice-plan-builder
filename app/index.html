@@ -37,7 +37,7 @@
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button data-v="practice" role="tab"><svg><use href="#i-practice"/></svg><span>Practice</span></button>
       <button data-v="drills" role="tab"><svg><use href="#i-drills"/></svg><span>Drills</span></button>
-      <button data-v="diagram" role="tab"><svg><use href="#i-diagram"/></svg><span>Diagram</span></button>
+      <button data-v="diagram" role="tab"><svg><use href="#i-diagram"/></svg><span>Drill Designer</span></button>
       <button data-v="roster" role="tab"><svg><use href="#i-roster"/></svg><span>Roster</span></button>
       <button data-v="games" role="tab"><svg><use href="#i-games"/></svg><span>Games</span></button>
       <button data-v="team" role="tab"><svg><use href="#i-team"/></svg><span>Team</span></button>
@@ -110,7 +110,7 @@
   </main>
 </div>
 
-<div class="view" id="view-diagram"><iframe id="dgFrame" title="Drill diagram designer" allow="fullscreen"></iframe></div>
+<div class="view" id="view-diagram"><iframe id="dgFrame" title="Drill Designer" allow="fullscreen"></iframe></div>
 <div class="view" id="view-roster"></div>
 <div class="view" id="view-games"></div>
 <div class="view" id="view-team"></div>
@@ -152,7 +152,7 @@
           <label class="btn" id="dImgPick" for="dImgIn">Choose picture</label>
           <input id="dImgIn" type="file" accept="image/*" class="sr-file">
           <button class="danger-ghost" id="dImgDel" type="button" onclick="setEditImg('')">Remove</button>
-          <button class="ghost" type="button" onclick="drawDiagramFor()" title="Open the Diagram tab">✏️ Draw one</button>
+          <button class="ghost" type="button" onclick="drawDiagramFor()" title="Open the Drill Designer tab">✏️ Draw one</button>
         </div>
       </div>
       <div class="hint">Field diagrams and setup photos work well. Coaches can show it on the practice plan.</div>

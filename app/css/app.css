@@ -512,6 +512,7 @@ main.drills #library{position:static;top:auto;height:auto;flex:1;min-height:0}
   .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;flex:none;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(16,24,40,.06);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
   .tabs button{flex-direction:column;justify-content:center;gap:3px;min-height:54px;padding:6px 0;border:0;border-radius:12px;font-size:10.5px;letter-spacing:-.1px}
   .tabs button svg{width:22px;height:22px}
+  .tabs button span{line-height:1.1;text-align:center}
   .tabs button.on{background:var(--brand-tint);border:0}
   body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
   #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
@@ -551,7 +552,7 @@ main.drills #library{position:static;top:auto;height:auto;flex:1;min-height:0}
 .it-pic .it-img img{display:block;max-width:100%;max-height:320px;width:auto}
 @media (max-width:700px){.dimg{flex-direction:column;align-items:stretch}.dimg-acts{flex-direction:row}.drill .thumb{width:38px;height:38px}}
 
-/* ---------- Diagram tab (drill designer in a frame) ---------- */
+/* ---------- Drill Designer tab (drill designer in a frame) ---------- */
 #view-diagram.on{display:block}
 #dgFrame{display:block;width:100%;border:0;height:calc(100vh - var(--hdr,65px));height:calc(100dvh - var(--hdr,65px));background:#fff}
 .dgm-img{display:block;max-width:100%;max-height:42vh;margin:0 auto 4px;border-radius:10px;border:1px solid var(--line)}

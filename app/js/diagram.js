@@ -1,4 +1,4 @@
-/* Diagram tab: the drill diagram designer (designer.html) runs in a frame. Its "Add to drill" button sends the
+/* Drill Designer tab: the drill diagram designer (designer.html) runs in a frame. Its "Add to drill" button sends the
  * finished picture here, and the coach picks which drill it belongs to. */
 var DG = { pending: null, target: null };
 function openDiagram() {
