@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Baseball drill designer</title>
-<meta name="claude:search" content="An interactive baseball drill designer. Place players, base runners, coaches, balls, cones, buckets and equipment such as batting tees, L-screens, pitching machines, nets, ladders, hurdles and target zones on a top-down baseball, youth, softball, open-grass, batting-cage, bullpen or blank field that can go full screen and zoom, draw run paths, throws, rolled or hit ground balls and tossed or hit fly balls, add text notes, then export the diagram as a PNG image. Works like a coach's whiteboard or play diagram tool.">
+<meta name="claude:search" content="An interactive baseball drill designer. Place players, base runners, coaches, balls, cones, buckets and equipment such as batting tees, L-screens, pitching machines, nets, ladders, hurdles and target zones on a top-down baseball, youth, softball, open-grass, batting-cage, bullpen or blank field that can go full screen and zoom, draw run paths, straight lines, throws, rolled or hit ground balls and tossed or hit fly balls, add text notes, then export the diagram as a PNG image. Works like a coach's whiteboard or play diagram tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&display=swap">
 <style>
@@ -229,7 +229,8 @@ const T={
   roll:{n:'Rolled grounder',c:'#ff9a2e',w:4,s:'wave'},
   fgb:{n:'Hit grounder',c:'#ff4a3d',w:5.5,s:'wave',bat:1},
   toss:{n:'Tossed fly',c:'#7fd4ff',w:5,dash:[1,10],s:'arc'},
-  ffly:{n:'Hit fly ball',c:'#e07bff',w:6.5,dash:[1,11],s:'arc',bat:1}
+  ffly:{n:'Hit fly ball',c:'#e07bff',w:6.5,dash:[1,11],s:'arc',bat:1},
+  line:{n:'Straight line',c:'#ffffff',w:4,s:'line',plain:1}
 };
 const COLORS=['#1f5fd6','#d6312b','#111111','#ffffff','#f2b705','#2a9d4b','#7a3cc9'];
 const POS=['P','C','1B','2B','SS','3B','LF','CF','RF','R','B'];
@@ -335,7 +336,7 @@ function field(c,t){
 
 /* ---------- drawing ---------- */
 function drawPath(c,p){
-  const ty=T[p.t],L=Math.max(1,plen(p)),head=ty.w*2.6+9,tE=Math.max(0,1-head*.7/L);
+  const ty=Object.assign({},T[p.t],p.color?{c:p.color}:{}),L=Math.max(1,plen(p)),head=ty.w*2.6+9,tE=ty.plain?1:Math.max(0,1-head*.7/L);
   const n=Math.max(14,Math.round(L/3)),pts=[];
   for(let i=0;i<=n;i++){
     const t=i/n*tE;let[x,y]=Q(p,t);
@@ -346,8 +347,8 @@ function drawPath(c,p){
   const st=(col,w)=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.strokeStyle=col;c.lineWidth=w;c.setLineDash(ty.dash||[]);c.lineCap='round';c.lineJoin='round';c.stroke()};
   st('rgba(0,0,0,.38)',ty.w+4);st(ty.c,ty.w);c.setLineDash([]);
   let[dx,dy]=D(p,1);if(!dx&&!dy){dx=p.x2-p.x1;dy=p.y2-p.y1}
-  c.save();c.translate(p.x2,p.y2);c.rotate(Math.atan2(dy,dx));c.beginPath();c.moveTo(0,0);c.lineTo(-head,head*.55);c.lineTo(-head*.72,0);c.lineTo(-head,-head*.55);c.closePath();
-  c.fillStyle=ty.c;c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=2;c.fill();c.stroke();c.restore();
+  if(!ty.plain){c.save();c.translate(p.x2,p.y2);c.rotate(Math.atan2(dy,dx));c.beginPath();c.moveTo(0,0);c.lineTo(-head,head*.55);c.lineTo(-head*.72,0);c.lineTo(-head,-head*.55);c.closePath();
+  c.fillStyle=ty.c;c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=2;c.fill();c.stroke();c.restore()}
   if(ty.bat){let[bx,by]=D(p,0);c.save();c.translate(p.x1,p.y1);c.rotate(Math.atan2(by,bx)+2.1);
     c.lineCap='round';c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=9;c.beginPath();c.moveTo(4,0);c.lineTo(30,0);c.stroke();
     c.strokeStyle='#e0b07a';c.lineWidth=6;c.beginPath();c.moveTo(4,0);c.lineTo(30,0);c.stroke();c.restore()}
@@ -445,7 +446,7 @@ function render(c,W,H,V,ox,oy,ui){
     c.save();c.translate(x,y-t.fly*20);c.scale(1+t.fly*1.2,1+t.fly*1.2);drawItem(c,{k:'ball',x:0,y:0,id:'_anim'},false);c.restore()});
   if(ui&&!af&&sel&&sel.k==='path'){const p=S.paths.find(q=>q.id===sel.id);if(p){
     const hd=(x,y,sq)=>{c.beginPath();if(sq){c.save();c.translate(x,y);c.rotate(Math.PI/4);c.rect(-8,-8,16,16);c.restore()}else c.arc(x,y,10,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle='#111';c.lineWidth=3;c.stroke()};
-    hd(p.x1,p.y1);hd(p.x2,p.y2);const[mx,my]=Q(p,.5);hd(mx,my,1)}}
+    hd(p.x1,p.y1);hd(p.x2,p.y2);if(!T[p.t].plain){const[mx,my]=Q(p,.5);hd(mx,my,1)}}}
   c.restore();
 }
 let raf=0;
@@ -461,7 +462,7 @@ function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;
 let anim=null,speed=1;
 const SPD={run:230,throw:620,roll:320,fgb:470,toss:290,ffly:360};
 function buildAnim(){
-  const ord=S.paths.map((p,i)=>({p,key:p.step>0?p.step:1000+i})).sort((a,b)=>a.key-b.key),groups=[];
+  const ord=S.paths.filter(p=>!T[p.t].plain).map((p,i)=>({p,key:p.step>0?p.step:1000+i})).sort((a,b)=>a.key-b.key),groups=[];
   ord.forEach(o=>{let g=groups[groups.length-1];if(!g||g.key!==o.key||o.key>=1000){g={key:o.key,list:[]};groups.push(g)}g.list.push(o.p)});
   const pos=new Map(S.items.filter(i=>['player','runner','coach'].includes(i.k)).map(i=>[i.id,[i.x,i.y]]));
   const tracks=[];let t=.6;
@@ -488,7 +489,7 @@ function stopAnim(){anim=null;setPlayUI();draw()}
 function tick(){if(!anim)return;if((performance.now()-anim.t0)/1000*speed>anim.total+1.4){stopAnim();return}draw();requestAnimationFrame(tick)}
 function playAnim(){
   if(anim){stopAnim();return}
-  if(!S.paths.length){toast('Draw some paths first, then press Play');return}
+  if(!S.paths.some(p=>!T[p.t].plain)){toast('Draw some paths first, then press Play');return}
   sel=null;panel();if(mode!=='select')setMode('select');
   anim=buildAnim();anim.t0=performance.now();setPlayUI();tick();
 }
@@ -504,7 +505,7 @@ function tol(){return 16*curView().w/(cv.clientWidth||600)}
 function hit(x,y){
   const tl=tol();
   if(sel&&sel.k==='path'){const p=S.paths.find(q=>q.id===sel.id);if(p){const[mx,my]=Q(p,.5);
-    if(Math.hypot(x-p.x2,y-p.y2)<tl)return{k:'h2',o:p};if(Math.hypot(x-p.x1,y-p.y1)<tl)return{k:'h1',o:p};if(Math.hypot(x-mx,y-my)<tl)return{k:'hm',o:p}}}
+    if(Math.hypot(x-p.x2,y-p.y2)<tl)return{k:'h2',o:p};if(Math.hypot(x-p.x1,y-p.y1)<tl)return{k:'h1',o:p};if(!T[p.t].plain&&Math.hypot(x-mx,y-my)<tl)return{k:'hm',o:p}}}
   const its=[...S.items.filter(o=>o.k!=='text'&&o.k!=='zone'),...S.items.filter(o=>o.k==='text')].reverse();
   for(const o of its){
     if(EQ[o.k]){if(eqHit(o,x,y,tl))return{k:'item',o};continue}
@@ -553,8 +554,8 @@ cv.addEventListener('pointermove',e=>{
   if(drag.k==='new'){p.x2=x;p.y2=y;setCtrl(p)}
   else if(drag.k==='item'){p.x=Math.max(-10,Math.min(1010,p.x+dx));p.y=Math.max(-10,Math.min(910,p.y+dy))}
   else if(drag.k==='path'){p.x1+=dx;p.y1+=dy;p.x2+=dx;p.y2+=dy;p.cx+=dx;p.cy+=dy}
-  else if(drag.k==='h1'){p.x1+=dx;p.y1+=dy;p.cx+=dx/2;p.cy+=dy/2}
-  else if(drag.k==='h2'){p.x2+=dx;p.y2+=dy;p.cx+=dx/2;p.cy+=dy/2}
+  else if(drag.k==='h1'){p.x1+=dx;p.y1+=dy;p.cx+=dx/2;p.cy+=dy/2;if(T[p.t].plain){p.cx=(p.x1+p.x2)/2;p.cy=(p.y1+p.y2)/2}}
+  else if(drag.k==='h2'){p.x2+=dx;p.y2+=dy;p.cx+=dx/2;p.cy+=dy/2;if(T[p.t].plain){p.cx=(p.x1+p.x2)/2;p.cy=(p.y1+p.y2)/2}}
   else if(drag.k==='hm'){p.cx=2*x-(p.x1+p.x2)/2;p.cy=2*y-(p.y1+p.y2)/2}
   draw();
 });
@@ -576,14 +577,15 @@ function setMode(m){mode=m;syncUI();panel()}
 const pathIcon=t=>{const ty=T[t];let d;
   if(ty.s==='wave'){d='M3 11';for(let i=0;i<6;i++)d+=` q2.5 ${i%2?5:-5} 5 0`}else if(ty.s==='arc')d='M3 15 Q17 -3 30 13';else d='M3 11 L30 11';
   const dash=ty.dash?`stroke-dasharray="${ty.s==='arc'?'1 5':'5 4'}"`:'';
-  return `<svg width="40" height="22" viewBox="0 0 40 22" aria-hidden="true"><rect width="40" height="22" rx="5" fill="#2f7a3a"/><path d="${d}" fill="none" stroke="${ty.c}" stroke-width="${ty.w>5?3.2:2.4}" stroke-linecap="round" ${dash}/><path d="M${ty.s==='arc'?'30 13 l-5 -1 l2 -4':'30 11 l-5 -3.5 v7'}z" fill="${ty.c}"/></svg>`};
+  return `<svg width="40" height="22" viewBox="0 0 40 22" aria-hidden="true"><rect width="40" height="22" rx="5" fill="#2f7a3a"/><path d="${d}" fill="none" stroke="${ty.c}" stroke-width="${ty.w>5?3.2:2.4}" stroke-linecap="round" ${dash}/>${ty.plain?'':`<path d="M${ty.s==='arc'?'30 13 l-5 -1 l2 -4':'30 11 l-5 -3.5 v7'}z" fill="${ty.c}"/>`}</svg>`};
 
 function panel(){
   const b=$('#insp'),o=getSel();if($('#toolsBtn'))toolsLabel();b.classList.toggle('empty',!o);
   if(!o){b.innerHTML=`<p class="hint">${T[mode]?`Now drag on the field to draw a <b>${T[mode].n.toLowerCase()}</b>. <button class="chip sm" data-a="cancel">Cancel</button>`:'Tap anything on the field to edit it. Drag to move it.'}</p>`;return}
   const btns=`<div class="row"><button class="chip sm" data-a="dup">Duplicate</button><button class="chip sm" data-a="front">Bring to front</button><button class="chip sm red" data-a="del">Delete</button></div>`;
   if(sel.k==='path'){
-    b.innerHTML=`<p class="hint" style="margin:0">Drag the ends to re-aim, the diamond to bend.</p><div class="row">${Object.keys(T).map(k=>`<button class="chip sm ${o.t===k?'on':''}" data-a="pt" data-v="${k}">${pathIcon(k)}${T[k].n}</button>`).join('')}</div>
+    const pl=T[o.t].plain;
+    b.innerHTML=`<p class="hint" style="margin:0">${pl?'Drag the ends to move them.':'Drag the ends to re-aim, the diamond to bend.'}</p>${pl?`<div class="row" aria-label="Color">${COLORS.map(c=>`<button class="sw ${(o.color||T.line.c)===c?'on':''}" style="background:${c}" data-a="col" data-v="${c}" aria-label="Color ${c}"></button>`).join('')}</div>`:''}<div class="row">${Object.keys(T).map(k=>`<button class="chip sm ${o.t===k?'on':''}" data-a="pt" data-v="${k}">${pathIcon(k)}${T[k].n}</button>`).join('')}</div>
     <div class="row" style="align-items:center"><span style="font-weight:600;color:var(--mute)">Step #</span><button class="chip sm" data-a="sm">−</button><b style="min-width:2ch;text-align:center">${o.step||'–'}</b><button class="chip sm" data-a="sp">+</button><button class="chip sm" data-a="straight">Straighten</button><button class="chip sm" data-a="flip">Reverse</button></div>${btns}`;
     return;
   }
@@ -611,7 +613,7 @@ $('#insp').addEventListener('click',e=>{
   if(a==='del'){(sel.k==='path'?S.paths:S.items).splice((sel.k==='path'?S.paths:S.items).indexOf(o),1);sel=null}
   else if(a==='dup'){const c=JSON.parse(JSON.stringify(o));c.id=uid();if(sel.k==='path'){['x1','x2','cx'].forEach(k=>c[k]+=24);['y1','y2','cy'].forEach(k=>c[k]+=24);S.paths.push(c)}else{c.x+=34;c.y+=24;S.items.push(c)}sel={k:sel.k,id:c.id}}
   else if(a==='front'){const arr=sel.k==='path'?S.paths:S.items;arr.splice(arr.indexOf(o),1);arr.push(o)}
-  else if(a==='pt'){o.t=v;setCtrl(o)}
+  else if(a==='pt'){o.t=v;setCtrl(o);if(!T[v].plain)delete o.color}
   else if(a==='sm')o.step=Math.max(0,(o.step||0)-1);
   else if(a==='sp')o.step=Math.min(99,(o.step||0)+1);
   else if(a==='straight'){o.cx=(o.x1+o.x2)/2;o.cy=(o.y1+o.y2)/2}
@@ -656,7 +658,7 @@ function addItem(k){snap();
   if(k==='text'){const l=$('#lbl');if(l){l.focus();l.select()}}
 }
 /* ---------- full screen ---------- */
-const SHORT={run:'Run',throw:'Throw',roll:'Rolled GB',fgb:'Hit GB',toss:'Tossed fly',ffly:'Hit fly'};
+const SHORT={run:'Run',throw:'Throw',roll:'Rolled GB',fgb:'Hit GB',toss:'Tossed fly',ffly:'Hit fly',line:'Line'};
 $('#fstools').innerHTML=
   `<div><h2>Templates</h2><div class="pickers" data-tplpick></div></div>`+
   `<div><h2>Add to the field</h2><div class="pickers" data-picker></div></div>`+
@@ -803,7 +805,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-utpl]');if
 const PICK=[['People',[['player','Player'],['runner','Runner'],['coach','Coach']]],
   ['Balls and markers',[['ball','Ball'],['bucket','Bucket'],['cone','Cone'],['spot','Spot'],['zone','Zone'],['text','Text']]],
   ['Equipment',[['tee','Tee'],['screen','L-screen'],['machine','Machine'],['net','Net'],['base','Base'],['plate','Plate'],['ladder','Ladder'],['hurdle','Hurdle']]],
-  ['Paths',[['path:run','Run'],['path:throw','Throw'],['path:roll','Rolled GB'],['path:fgb','Hit GB'],['path:toss','Tossed fly'],['path:ffly','Hit fly']]]];
+  ['Paths',[['path:run','Run'],['path:throw','Throw'],['path:roll','Rolled GB'],['path:fgb','Hit GB'],['path:toss','Tossed fly'],['path:ffly','Hit fly'],['path:line','Straight line']]]];
 const ICON_SIZE={player:50,coach:54,runner:58,ball:24,cone:36,bucket:38,text:72};
 function icon(key){
   const cn=document.createElement('canvas');cn.width=cn.height=96;const c=cn.getContext('2d');
@@ -884,7 +886,7 @@ function buildImage(){
   const Wd=1600,V=VIEWS[S.view],fh=Math.round(Wd*V.h/V.w),pad=60;
   const m=document.createElement('canvas').getContext('2d');m.font='400 30px Barlow,sans-serif';
   const lines=S.notes?wrap(m,S.notes,Wd-2*pad):[];
-  const used=Object.keys(T).filter(k=>S.paths.some(p=>p.t===k));
+  const used=Object.keys(T).filter(k=>!T[k].plain&&S.paths.some(p=>p.t===k));
   const legH=used.length?Math.ceil(used.length/3)*58+36:0,notesH=lines.length?lines.length*42+30:0;
   const Hh=150+fh+legH+notesH+40;
   const cn=document.createElement('canvas');cn.width=Wd;cn.height=Hh;const c=cn.getContext('2d');
