@@ -2,6 +2,7 @@
  * Ids are permanent: a coach's edits are saved under the same id. */
 var STARTER_DRILLS = [
   // Warm-ups › Stretching & Movement
+  { id: 'b-dynamic-stretches', phase: 'Warm-ups', area: 'Stretching & Movement', name: 'Dynamic Stretches', details: 'Four lines, each starting at a cone. Down and back for each: (1) high knees out, (2) carioca back. Then (3) arm stretches, stationary on the line: arm circles, right and left arm across the body, right and left arm over the top.', link: '', image: 'images/dynamic-stretches.jpg' },
   { id: 'b-toe-touch', phase: 'Warm-ups', area: 'Stretching & Movement', name: 'Walking Toe Touches', details: 'Players line up on the foul line and walk 20 yards. Every step, kick one leg straight out and reach the opposite hand to the toes. Keep the kicking leg straight and stand tall. Walk back with high knees.' },
   { id: 'b-gate', phase: 'Warm-ups', area: 'Stretching & Movement', name: 'Open & Close the Gate', details: 'Walking forward, lift a knee to hip height and swing it out to the side (open the gate) for 10 steps. Then lift it out to the side and swing it in across the body (close the gate) for 10 steps. Loosens the hips before running.' },
   { id: 'b-karaoke', phase: 'Warm-ups', area: 'Stretching & Movement', name: 'Karaoke', details: 'Facing sideways, travel down the line crossing the back foot in front, then behind, letting the hips twist. Go 20 yards, then come back leading with the other side. Stay on the balls of the feet.' },
