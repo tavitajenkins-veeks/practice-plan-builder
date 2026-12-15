@@ -20,7 +20,7 @@ await p.click('#dgModal .primary');await p.waitForTimeout(700);
 console.log('new editor',await p.evaluate(()=>[document.getElementById('dmTitle').textContent,document.getElementById('dName').value,!!S.editImg]));
 await p.click('#drillModal .mf button:has-text("Cancel")');
 // draw-one from editor
-await p.click('.tabs [data-v=drills]');await p.click('#libList .drill >> nth=0 >> button[title=Edit]');await p.click('text=✏️ Draw one');await p.waitForTimeout(300);
+await p.click('.tabs [data-v=drills]');await p.click('#libList .drill >> nth=0 >> .info');await p.click('#dvFoot button:has-text("Edit")');await p.click('text=✏️ Draw one');await p.waitForTimeout(300);
 console.log('draw one -> view',await p.evaluate(()=>[S.view,DG.target]));
 // iframe storage separate
 console.log('frame storage keys',await p.evaluate(()=>Object.keys(localStorage).filter(k=>/drillmaker/.test(k))));

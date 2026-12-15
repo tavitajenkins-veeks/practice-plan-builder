@@ -50,21 +50,27 @@
 <!-- ============ Drills ============ -->
 <div class="view" id="view-drills">
   <main class="drills">
-    <div class="planbar" id="planBar"></div>
     <section class="panel" id="library">
-      <div class="panel-h">
-        <h2>Drill Library <span class="tag" id="libCount">0</span></h2>
-        <button onclick="openDrillEditor()">+ New drill</button>
-        <button class="accent" onclick="openImport()">🔗 From a link</button>
+      <div class="lib-top">
+        <div class="search"><input id="q" type="search" placeholder="Search drills" aria-label="Search drills" oninput="libSearch()" onkeydown="if(event.key==='Escape')clearSearch()"><button type="button" id="qClear" class="ghost" title="Clear search" onclick="clearSearch()" style="display:none">✕</button></div>
+        <div class="pop-wrap">
+          <button type="button" id="filtBtn" class="filt-btn" aria-expanded="false" aria-controls="libQuick" onclick="togglePop('libQuick',this)">Filters<span class="badge" id="filtN"></span></button>
+          <div class="pop" id="libQuick" hidden></div>
+        </div>
+        <div class="pop-wrap">
+          <button type="button" class="primary add-main" aria-label="Add drill" aria-expanded="false" aria-controls="addMenu" onclick="togglePop('addMenu',this)">＋ <span>Add drill</span></button>
+          <div class="pop menu" id="addMenu" hidden>
+            <button type="button" onclick="closePops();openDrillEditor()"><b>✎ Write a drill</b><small>Name, instructions, video and picture</small></button>
+            <button type="button" onclick="closePops();openImport()"><b>🔗 From a video link</b><small>Paste one or more links</small></button>
+            <button type="button" onclick="closePops();showView('diagram')"><b>✏️ Draw a diagram</b><small>Opens the Drill Designer</small></button>
+          </div>
+        </div>
       </div>
-      <div class="filters">
-        <div class="search"><input id="q" type="search" placeholder="Search drills, e.g. “grounders” or “bunt”" aria-label="Search drills" oninput="libSearch()" onkeydown="if(event.key==='Escape')clearSearch()"><button type="button" id="qClear" class="ghost" title="Clear search" onclick="clearSearch()" style="display:none">✕</button></div>
-        <div class="ptabs" id="libPhases" role="tablist" aria-label="Practice phase"></div>
-        <div class="achips" id="libAreas" aria-label="Focus area"></div>
-        <div class="qfs" id="libQuick"></div>
-      </div>
+      <div class="ptabs" id="libPhases" role="tablist" aria-label="Practice phase"></div>
+      <div class="achips" id="libAreas" aria-label="Focus area"></div>
       <div class="lib-status" id="libStatus"></div>
       <div class="lib-list" id="libList"></div>
+      <div class="planbar" id="planBar"></div>
     </section>
   </main>
 </div>
@@ -174,6 +180,12 @@
     <div class="hint">The drill editor opens so you can check everything, then tap Save.</div>
   </div>
   <div class="mf"><button onclick="closeModal('dgModal')">Cancel</button><button class="primary" onclick="diagramToDrill()">Continue</button></div>
+</div></div>
+
+<div class="modal-bg" id="dvModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="dvTitle">
+  <div class="dv-h"><div><div class="dv-kick" id="dvKick"></div><h3 id="dvTitle">Drill</h3></div><button class="ghost dv-x" aria-label="Close" onclick="closeModal('dvModal')">✕</button></div>
+  <div class="mb" id="dvBody"></div>
+  <div class="mf dv-f" id="dvFoot"></div>
 </div></div>
 
 <div class="modal-bg" id="imgModal"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="ivTitle">

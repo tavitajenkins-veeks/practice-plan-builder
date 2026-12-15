@@ -61,10 +61,12 @@ function renderFilters() {
     return '<button type="button" class="achip2' + (LIB.area === val ? ' on' : '') + (n ? '' : ' zero') + '" onclick="setLibArea(this.dataset.v)" data-v="' + esc(val) + '">' + esc(label) + ' <span class="n">' + n + '</span></button>';
   };
   $('libAreas').innerHTML = LIB.phase && ar.length > 1 ? chip('', 'All areas') + ar.map(function (a) { return chip(a, a); }).join('') : '';
-  var qf = function (key, label, title) { return '<button type="button" class="qf' + (LIB[key] ? ' on' : '') + '" aria-pressed="' + LIB[key] + '" title="' + title + '" onclick="LIB.' + key + '=!LIB.' + key + ';renderFilters();renderLibrary()">' + label + '</button>'; };
-  $('libQuick').innerHTML = qf('fav', '★ Favorites', 'Only drills you starred') + qf('video', '▶ Has video', 'Only drills with a video link') +
-    (S.drills.some(function (d) { return imgSrc(d.image); }) ? qf('pic', '🖼 Has diagram', 'Only drills with a picture or diagram') : '') +
-    (S.drills.some(function (d) { return !d.builtin; }) ? qf('mine', 'My drills', 'Only drills you added') : '');
+  var qf = function (key, label, sub) { return '<label class="qf' + (LIB[key] ? ' on' : '') + '"><input type="checkbox"' + (LIB[key] ? ' checked' : '') + ' onchange="LIB.' + key + '=this.checked;renderFilters();renderLibrary()"><span><b>' + label + '</b><small>' + sub + '</small></span></label>'; };
+  $('libQuick').innerHTML = '<div class="pop-h">Show only</div>' + qf('fav', '★ Favorites', 'Drills you starred') + qf('video', '▶ With a video', 'Drills that have a video link') +
+    (S.drills.some(function (d) { return imgSrc(d.image); }) ? qf('pic', '🖼 With a diagram', 'Drills that have a picture') : '') +
+    (S.drills.some(function (d) { return !d.builtin; }) ? qf('mine', '✎ My drills', 'Drills you added') : '');
+  var nq = ['fav', 'video', 'pic', 'mine'].filter(function (k) { return LIB[k]; }).length;
+  $('filtN').textContent = nq || ''; $('filtBtn').classList.toggle('on', !!nq);
 }
 function renderAreaFilter() { renderFilters(); }
 function setLibPhase(v) { LIB.phase = v; LIB.area = ''; renderFilters(); renderLibrary(); $('libList').scrollTop = 0; }
@@ -95,17 +97,40 @@ function hl(text, q) {
 function inPlan() { var o = {}; (S.plan ? S.plan.blocks : []).forEach(function (b) { b.items.forEach(function (it) { if (it.drillId) o[it.drillId] = 1; }); }); return o; }
 
 function drillRow(d, used, q) {
-  var link = safeUrl(d.link), fav = isFav(d.id), pic = imgSrc(d.image);
-  return '<div class="drill">' +
-    '<button class="add-btn" title="Add to plan" aria-label="Add ' + esc(d.name) + ' to plan" onclick="addToPlan(\'' + d.id + '\')">+</button>' +
-    (pic ? '<button class="thumb" title="View diagram" aria-label="View the diagram for ' + esc(d.name) + '" onclick="viewDrillImage(\'' + d.id + '\')"><img src="' + esc(pic) + '" alt="" loading="lazy"></button>' : '') +
-    '<div class="info"><div class="nm">' + hl(d.name, q) + (used[d.id] ? ' <span class="in-plan">✓ in plan</span>' : '') + (!d.builtin ? ' <span class="mine">mine</span>' : '') + '</div>' +
-    '<div class="dt' + (d.details ? '' : ' empty') + '">' + (d.details ? hl(d.details, q) : esc(link ? 'Video only — no written details yet' : 'No details yet')) + '</div></div>' +
-    '<div class="acts"><button class="ghost star' + (fav ? ' on' : '') + '" title="' + (fav ? 'Remove from favorites' : 'Add to favorites') + '" aria-pressed="' + fav + '" onclick="toggleFav(\'' + d.id + '\',event)">' + (fav ? '★' : '☆') + '</button>' +
-    (link ? '<a class="ghost" href="' + esc(link) + '" target="_blank" rel="noopener" title="Watch video">▶</a>' : '') +
-    '<button class="ghost" title="Edit" onclick="openDrillEditor(\'' + d.id + '\')">✎</button>' +
-    '<button class="ghost" title="' + (d.builtin ? 'Hide' : 'Delete') + '" onclick="quickDelete(\'' + d.id + '\')">🗑</button></div></div>';
+  var fav = isFav(d.id), pic = imgSrc(d.image), marks = (safeUrl(d.link) ? '<i title="Has a video">▶</i>' : '') + (fav ? '<i class="fav" title="Favorite">★</i>' : '');
+  return '<div class="drill' + (used[d.id] ? ' used' : '') + '">' +
+    '<button class="add-btn" title="Add to practice" aria-label="Add ' + esc(d.name) + ' to practice" onclick="addToPlan(\'' + d.id + '\')">+</button>' +
+    '<button type="button" class="info" onclick="viewDrill(\'' + d.id + '\')" aria-label="Open ' + esc(d.name) + '">' +
+    '<span class="nm">' + hl(d.name, q) + (marks ? '<span class="marks">' + marks + '</span>' : '') + (used[d.id] ? '<span class="in-plan">✓ In practice</span>' : '') + '</span>' +
+    '<span class="dt' + (d.details ? '' : ' empty') + '">' + (d.details ? hl(d.details, q) : (safeUrl(d.link) ? 'Video only' : 'No details yet')) + '</span></button>' +
+    (pic ? '<img class="thumb" src="' + esc(pic) + '" alt="" loading="lazy" onclick="viewDrill(\'' + d.id + '\')">' : '') + '</div>';
 }
+/* Drill card: everything about one drill, with its actions */
+function viewDrill(id) {
+  var d = drillById(id); if (!d) return;
+  var link = safeUrl(d.link), pic = imgSrc(d.image), fav = isFav(d.id), used = inPlan()[d.id];
+  $('dvKick').textContent = [shortPhase(d.phase), d.area].filter(Boolean).join(' › ');
+  $('dvTitle').textContent = d.name;
+  $('dvBody').innerHTML = (pic ? '<button class="dv-img" onclick="viewDrillImage(\'' + d.id + '\')" title="View larger"><img src="' + esc(pic) + '" alt="Diagram for ' + esc(d.name) + '"></button>' : '') +
+    '<p class="dv-dt">' + (d.details ? esc(d.details) : '<i>No written instructions yet.</i>') + '</p>' +
+    (link ? '<a class="dv-vid" href="' + esc(link) + '" target="_blank" rel="noopener">▶ Watch the video</a>' : '');
+  $('dvFoot').innerHTML = '<button class="ghost' + (fav ? ' fav-on' : '') + '" onclick="toggleFav(\'' + d.id + '\');viewDrill(\'' + d.id + '\')">' + (fav ? '★ Favorite' : '☆ Favorite') + '</button>' +
+    '<button class="ghost" onclick="closeModal(\'dvModal\');openDrillEditor(\'' + d.id + '\')">✎ Edit</button>' +
+    '<button class="ghost danger-ghost" onclick="closeModal(\'dvModal\');quickDelete(\'' + d.id + '\')">' + (d.builtin ? 'Hide' : 'Delete') + '</button>' +
+    '<button class="primary dv-add" onclick="addToPlan(\'' + d.id + '\');closeModal(\'dvModal\')">' + (used ? '＋ Add again' : '＋ Add to practice') + '</button>';
+  openModal('dvModal');
+}
+/* Small pop-up menus (Filters, Add drill) */
+function togglePop(id, btn) {
+  var el = $(id), open = el.hidden; closePops();
+  if (open) { el.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+}
+function closePops() {
+  document.querySelectorAll('.pop').forEach(function (p) { p.hidden = true; });
+  document.querySelectorAll('[aria-controls="libQuick"],[aria-controls="addMenu"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+}
+document.addEventListener('click', function (e) { if (!e.target.closest('.pop-wrap')) closePops(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePops(); });
 
 function renderLibrary() {
   var q = $('q').value.trim().toLowerCase(), used = inPlan(), searching = !!q;
@@ -118,12 +143,9 @@ function renderLibrary() {
     byKey[k].items.push(d);
   });
   var pOrder = phases(); groups.sort(function (a, b) { return pOrder.indexOf(a.phase) - pOrder.indexOf(b.phase); });
-  $('libCount').textContent = S.drills.length;
-  var filtered = list.length !== S.drills.length;
-  var status = '<span>' + (filtered ? '<b>' + list.length + '</b> of ' + S.drills.length + ' drills' : S.drills.length + ' drills') + '</span>' +
-    (filtered ? '<a href="#" onclick="resetLibFilters();return false">Clear filters</a>' : '') + '<span class="grow"></span>' +
-    (groups.length > 1 && !searching ? '<a href="#" onclick="setAllGroups(true);return false">Collapse all</a><a href="#" onclick="setAllGroups(false);return false">Expand all</a>' : '');
-  $('libStatus').innerHTML = status;
+  var narrowed = searching || LIB.fav || LIB.video || LIB.pic || LIB.mine;
+  $('libStatus').innerHTML = narrowed && list.length ? '<span><b>' + list.length + '</b> of ' + S.drills.length + ' drills</span><a href="#" onclick="resetLibFilters();return false">Clear</a>' : '';
+  $('libStatus').hidden = !(narrowed && list.length);
   var html = '';
   var lastPhase = null;
   groups.forEach(function (g) {
@@ -152,9 +174,11 @@ function renderPlanBar() {
   var el = $('planBar'); if (!el || !S.plan) return;
   var n = 0; S.plan.blocks.forEach(function (b) { n += b.items.length; });
   var sel = findBlock(S.selBlock), tot = totalMinutes(), tgt = +S.plan.target || 60;
-  el.innerHTML = '<div class="pb-main"><b>' + esc(S.plan.title || 'Practice') + '</b><span>' + n + ' drill' + (n === 1 ? '' : 's') + ' · ' + tot + ' / ' + tgt + ' min</span></div>' +
-    (sel && sel.kind === 'stations' ? '<div class="pb-sel">Adding to <b>' + esc(sel.label || 'Station rotation') + '</b> (' + sel.items.length + ' station' + (sel.items.length === 1 ? '' : 's') + ')<button class="ghost" onclick="S.selBlock=null;renderPlan();renderPlanBar()">Done</button></div>' : '<div class="pb-hint">Tap <b>+</b> to add a drill to your practice</div>') +
-    '<button class="primary" onclick="showView(\'practice\')">View practice →</button>';
+  var pct = Math.min(100, Math.round(tot / tgt * 100));
+  el.innerHTML = (sel && sel.kind === 'stations'
+      ? '<div class="pb-sel">Adding stations to <b>' + esc(sel.label || 'Station rotation') + '</b> · ' + sel.items.length + '<button class="ghost" onclick="S.selBlock=null;renderPlan();renderPlanBar()">Done</button></div>'
+      : '<div class="pb-main"><span><b>' + n + '</b> drill' + (n === 1 ? '' : 's') + ' · <b>' + tot + '</b> / ' + tgt + ' min</span><span class="pb-meter"><i style="width:' + pct + '%"></i></span></div>') +
+    '<button class="pb-go" onclick="showView(\'practice\')">Practice →</button>';
 }
 
 /* ---------- plan ---------- */
