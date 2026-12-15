@@ -558,6 +558,27 @@ main.drills #library{position:static;top:auto;height:auto;flex:1;min-height:0}
 .dgm-img{display:block;max-width:100%;max-height:42vh;margin:0 auto 4px;border-radius:10px;border:1px solid var(--line)}
 @media (max-width:700px){#dgFrame{height:calc(100dvh - var(--hdr,57px) - 78px - env(safe-area-inset-bottom))}}
 
+/* drills tab: compact controls above the list so more drills fit */
+main.drills{gap:8px}
+main.drills #library .panel-h{padding:8px 12px;gap:6px}
+main.drills #library .panel-h button{padding:6px 11px;font-size:13px}
+main.drills .filters{padding:8px 12px 6px;gap:6px}
+main.drills .filters .achips,main.drills .filters .qfs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+main.drills .filters .achips::-webkit-scrollbar,main.drills .filters .qfs::-webkit-scrollbar{display:none}
+main.drills .achip2,main.drills .qf{flex:none;white-space:nowrap}
+main.drills .ptab{padding:5px 7px}
+main.drills .lib-status{padding:4px 12px}
+@media (max-width:700px){
+  main.drills{padding:8px 8px 8px;gap:6px}
+  main.drills .planbar{padding:6px 6px 6px 10px}
+  main.drills .pb-main span{font-size:12px}
+  main.drills #library .panel-h{padding:6px 8px}
+  main.drills #library .panel-h button{padding:6px 8px}
+  main.drills .filters{padding:6px 8px 5px;gap:5px}
+  main.drills .search input{padding-top:6px;padding-bottom:6px}
+  main.drills .lib-status{padding:3px 10px}
+}
+
 /* ================= Drills tab: clean layout ================= */
 #library{overflow:visible}
 .lib-top{display:flex;gap:8px;align-items:center;padding:12px 14px 10px;flex:none}
