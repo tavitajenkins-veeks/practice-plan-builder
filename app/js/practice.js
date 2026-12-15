@@ -127,7 +127,7 @@ function togglePop(id, btn) {
 }
 function closePops() {
   document.querySelectorAll('.pop').forEach(function (p) { p.hidden = true; });
-  document.querySelectorAll('[aria-controls="libQuick"],[aria-controls="addMenu"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+  document.querySelectorAll('.pop-wrap > [aria-expanded]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
 }
 document.addEventListener('click', function (e) { if (!e.target.closest('.pop-wrap')) closePops(); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePops(); });
@@ -188,6 +188,8 @@ function blankPlan() {
 }
 var persistDraft = debounce(function () { Store.setDoc('draft', S.plan).catch(function () {}); }, 900);
 function persist() { persistDraft(); }
+window.addEventListener('pagehide', function () { persistDraft.flush(); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') persistDraft.flush(); });
 
 function blockMinutes(b) { return b.kind === 'stations' ? (+b.minutes || 0) * Math.max(1, +b.rotations || 1) : (+b.minutes || 0); }
 function totalMinutes() { return S.plan.blocks.reduce(function (s, b) { return s + blockMinutes(b); }, 0); }
@@ -254,7 +256,7 @@ function quickTemplate() {
 }
 
 function findBlock(id) { return S.plan.blocks.filter(function (b) { return b.id === id; })[0]; }
-function setMeta(k, v) { S.plan[k] = v; persist(); renderTotals(); if (k === 'start') renderTimes(); }
+function setMeta(k, v) { S.plan[k] = v; persist(); renderTotals(); renderSummary(); if (k === 'start') renderTimes(); }
 function setB(id, k, v) { var b = findBlock(id); b[k] = (k === 'minutes' || k === 'rotations') ? Math.max(0, +v || 0) : v; persist(); renderTotals(); if (k !== 'label') renderTimes(); }
 function setI(bid, iid, k, v) { var b = findBlock(bid); var it = b.items.filter(function (i) { return i.id === iid; })[0]; it[k] = v; if (k === 'name' || k === 'details') it.fromLib = false; persist(); }
 function delBlock(id) { S.plan.blocks = S.plan.blocks.filter(function (b) { return b.id !== id; }); if (S.selBlock === id) S.selBlock = null; changed(); }
@@ -268,17 +270,39 @@ function renderMeta() {
   $('pTitle').value = p.title || ''; $('pDate').value = p.date || ''; $('pStart').value = p.start || ''; $('pLoc').value = p.location || '';
   $('pTarget').value = p.target || 60; $('pCoaches').value = p.coaches || ''; $('pFocus').value = p.focus || '';
   $('coachList').innerHTML = coachNames().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+  renderSummary(); showDetails(PLANUI.details);
+}
+/* One-line summary of the practice details; the full form opens with "Details" */
+var PLANUI = { details: false };
+try { PLANUI.details = localStorage.getItem('ppb-ui:details') === '1'; } catch (e) {}
+function renderSummary() {
+  var p = S.plan, t = totalMinutes(), g = +p.target || 60;
+  var when = p.start ? fmtTime(p.start, 0) + '–' + fmtTime(p.start, Math.max(t, g)) : '';
+  var bits = [p.date ? fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric' }) : '', when, p.location].filter(Boolean);
+  $('pSumText').textContent = bits.length ? bits.join(' · ') : 'Add the date, time and place';
+  var f = String(p.focus || '').trim();
+  $('pFocusLine').hidden = !f || PLANUI.details; $('pFocusLine').innerHTML = f ? '<b>Focus</b> ' + esc(f) : '';
+}
+function showDetails(on) {
+  PLANUI.details = !!on; $('pDetails').hidden = !on; $('pSum').setAttribute('aria-expanded', on ? 'true' : 'false');
+  $('pSum').classList.toggle('open', !!on); renderSummary();
+}
+function toggleDetails() {
+  showDetails(!PLANUI.details);
+  try { localStorage.setItem('ppb-ui:details', PLANUI.details ? '1' : '0'); } catch (e) {}
+  if (PLANUI.details) setTimeout(function () { $('pDate').focus(); }, 0);
 }
 function renderTotals() {
   var t = totalMinutes(), g = +S.plan.target || 60;
   $('totText').textContent = t + ' / ' + g + ' min';
   $('bar').className = 'bar' + (t > g ? ' over' : '');
   $('bar').firstElementChild.style.width = Math.min(100, t / g * 100) + '%';
-  $('endText').textContent = S.plan.start ? 'Ends ' + fmtTime(S.plan.start, t) + (t > g ? ' · ' + (t - g) + ' min over' : (t < g ? ' · ' + (g - t) + ' min left' : ' · right on time')) : '';
+  if ($('pSumText')) renderSummary();
+  $('endText').textContent = (S.plan.start ? 'Ends ' + fmtTime(S.plan.start, t) + ' · ' : '') + (t > g ? (t - g) + ' min over' : (t < g ? (g - t) + ' min left' : 'right on time'));
 }
 function renderTimes() {
   var acc = 0; S.plan.blocks.forEach(function (b) {
-    var el = document.querySelector('[data-when="' + b.id + '"]'); if (el) { el.querySelector('.t').textContent = S.plan.start ? fmtTime(S.plan.start, acc) : '+' + acc; el.querySelector('.d').textContent = blockMinutes(b) + ' min'; }
+    document.querySelectorAll('[data-when="' + b.id + '"]').forEach(function (el) { el.querySelector('.t').textContent = S.plan.start ? fmtTime(S.plan.start, acc) : '+' + acc; el.querySelector('.d').textContent = blockMinutes(b) + ' min'; });
     acc += blockMinutes(b);
   });
 }
@@ -289,51 +313,61 @@ function renderPlan() {
     $('blocks').innerHTML = '<div class="empty-plan"><img src="' + esc(logoSrc()) + '" alt=""><b>Build your practice</b><br>Pick drills from the <b>Drills</b> tab, add a station rotation,<br>or use <b>⚡ Auto-fill 1-hr practice</b> to start from a template.<div class="empty-acts"><button class="primary" onclick="showView(\'drills\')">Browse drills</button><button onclick="quickTemplate()">⚡ Auto-fill 1-hr practice</button></div></div>';
     return;
   }
-  $('blocks').innerHTML = p.blocks.map(function (b) {
+  var n = p.blocks.length;
+  $('blocks').innerHTML = p.blocks.map(function (b, bi) {
     var mins = blockMinutes(b), t = p.start ? fmtTime(p.start, acc) : '+' + acc; acc += mins;
-    var head = '', body = '', bid = "'" + b.id + "'";
-    var ctrls = '<button class="ghost" title="Move up" onclick="moveBlock(' + bid + ',-1)">▲</button><button class="ghost" title="Move down" onclick="moveBlock(' + bid + ',1)">▼</button><button class="ghost" title="Remove" onclick="delBlock(' + bid + ')">✕</button>';
+    var bid = "'" + b.id + "'", body = '', label, minsHtml, kick = '';
+    var menu = '<div class="pop-wrap"><button type="button" class="ghost more-btn sm" aria-label="Block options" aria-expanded="false" aria-controls="bm-' + b.id + '" onclick="togglePop(\'bm-' + b.id + '\',this)">⋯</button>' +
+      '<div class="pop menu" id="bm-' + b.id + '" hidden>' +
+      (bi > 0 ? '<button type="button" onclick="closePops();moveBlock(' + bid + ',-1)"><b>↑ Move up</b></button>' : '') +
+      (bi < n - 1 ? '<button type="button" onclick="closePops();moveBlock(' + bid + ',1)"><b>↓ Move down</b></button>' : '') +
+      (b.kind === 'single' ? '<button type="button" onclick="closePops();toStations(' + bid + ')"><b>⇉ Turn into stations</b><small>Groups rotate through drills at the same time</small></button>' : '') +
+      '<button type="button" class="danger-item" onclick="closePops();delBlock(' + bid + ')"><b>✕ Remove</b></button></div></div>';
+    var num = function (k, v, min) { return '<input type="number" inputmode="numeric" min="' + min + '" value="' + v + '" aria-label="' + (k === 'rotations' ? 'Rotations' : 'Minutes') + '" oninput="setB(' + bid + ',\'' + k + '\',this.value)">'; };
     if (b.kind === 'break') {
-      head = '<div class="brow"><div class="ttl"><input value="' + esc(b.label) + '" oninput="setB(' + bid + ',\'label\',this.value)"></div>' +
-        '<div class="mins"><input type="number" min="0" value="' + b.minutes + '" oninput="setB(' + bid + ',\'minutes\',this.value)"> min</div>' + ctrls + '</div>';
+      label = '<input class="blabel" value="' + esc(b.label) + '" aria-label="Break name" oninput="setB(' + bid + ',\'label\',this.value)">';
+      minsHtml = '<label class="mins">' + num('minutes', b.minutes, 0) + 'min</label>';
     } else if (b.kind === 'stations') {
-      head = '<div class="brow"><div class="ttl"><div class="kicker">Station rotation — groups rotate at the same time</div><input value="' + esc(b.label) + '" oninput="setB(' + bid + ',\'label\',this.value)"></div>' +
-        '<div class="mins"><input type="number" min="1" value="' + b.minutes + '" oninput="setB(' + bid + ',\'minutes\',this.value)"> min ×' +
-        '<input type="number" min="1" value="' + b.rotations + '" oninput="setB(' + bid + ',\'rotations\',this.value)"> rotations</div>' + ctrls + '</div>';
+      kick = '<div class="kicker">Station rotation<span class="kx"> · groups rotate at the same time</span></div>';
+      label = '<input class="blabel" value="' + esc(b.label) + '" aria-label="Station rotation name" oninput="setB(' + bid + ',\'label\',this.value)">';
+      minsHtml = '<span class="mins">' + num('minutes', b.minutes, 1) + 'min ×' + num('rotations', b.rotations, 1) + '</span>';
       body = b.items.map(function (it, i) { return itemHtml(b, it, 'Station ' + String.fromCharCode(65 + i)); }).join('') +
-        '<button class="slot" onclick="S.selBlock=' + bid + ';showView(\'drills\')">+ Add stations from the drill library</button>';
+        '<button class="slot" onclick="S.selBlock=' + bid + ';showView(\'drills\')">＋ Add a station</button>';
     } else {
-      head = '<div class="brow"><div class="ttl"><input placeholder="' + esc(b.items[0] ? ((b.items[0].phase ? b.items[0].phase + ' · ' : '') + (b.items[0].area || '')) : 'Block label') + '" value="' + esc(b.label) + '" oninput="setB(' + bid + ',\'label\',this.value)"></div>' +
-        '<div class="mins"><input type="number" min="0" value="' + b.minutes + '" oninput="setB(' + bid + ',\'minutes\',this.value)"> min</div>' +
-        '<button class="ghost" title="Turn into stations" onclick="toStations(' + bid + ')">⇉</button>' + ctrls + '</div>';
+      var ph = b.items[0] ? (b.items[0].area || shortPhase(b.items[0].phase) || 'Block label') : 'Block label';
+      label = '<input class="blabel sub" placeholder="' + esc(ph) + '" value="' + esc(b.label) + '" aria-label="Block label" oninput="setB(' + bid + ',\'label\',this.value)">';
+      minsHtml = '<label class="mins">' + num('minutes', b.minutes, 0) + 'min</label>';
       body = b.items.map(function (it) { return itemHtml(b, it, ''); }).join('');
     }
+    var whenM = '<span class="when-m" data-when="' + b.id + '"><span class="t">' + t + '</span><span class="d">' + mins + ' min</span></span>';
     return '<div class="block ' + b.kind + (S.selBlock === b.id ? ' sel' : '') + '" data-id="' + b.id + '">' +
       '<div class="when" draggable="true" data-when="' + b.id + '" title="Drag to reorder"><div class="t">' + t + '</div><div class="d">' + mins + ' min</div><div class="grip">⋮⋮</div></div>' +
-      '<div class="bbody">' + head + (body ? '<div class="items">' + body + '</div>' : '') + '</div></div>';
+      '<div class="bbody">' + kick + '<div class="brow">' + whenM + label + minsHtml + menu + '</div>' + (body ? '<div class="items">' + body + '</div>' : '') + '</div></div>';
   }).join('');
   wireDrag();
 }
 function itemHtml(b, it, station) {
-  var ids = "'" + b.id + "','" + it.id + "'", link = safeUrl(it.link);
-  var nameField = it.fromLib ? '<span>' + (station ? '<span class="kicker">' + station + '</span><br>' : '') + esc(it.name) + '</span>'
-    : '<span>' + (station ? '<span class="kicker">' + station + '</span><br>' : '') + '<input value="' + esc(it.name) + '" oninput="setI(' + ids + ',\'name\',this.value)" style="font-weight:600;padding:4px 6px"></span>';
-  return '<div class="item"><div class="nm">' + nameField +
-    (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener" title="Watch video" style="text-decoration:none">▶</a>' : '') +
-    '<button class="ghost" title="Remove" onclick="delItem(' + ids + ')">✕</button></div>' +
-    (it.fromLib ? (it.details ? '<div class="dt">' + esc(it.details) + '</div>' : '') :
-      '<textarea rows="2" placeholder="Details" style="margin:4px 0 6px;font-size:12.5px;min-height:40px" oninput="setI(' + ids + ',\'details\',this.value)">' + esc(it.details) + '</textarea>') +
+  var ids = "'" + b.id + "','" + it.id + "'", link = safeUrl(it.link), extra = it.coach || it.notes;
+  var nameField = '<span>' + (station ? '<span class="kicker">' + station + '</span>' : '') +
+    (it.fromLib ? esc(it.name) : '<input class="iname" value="' + esc(it.name) + '" aria-label="Activity name" oninput="setI(' + ids + ',\'name\',this.value)">') + '</span>';
+  return '<div class="item' + (extra ? ' has-extra' : '') + '"><div class="nm">' + nameField +
+    (link ? '<a class="ibtn" href="' + esc(link) + '" target="_blank" rel="noopener" title="Watch video">▶</a>' : '') +
+    '<button class="ghost ibtn" title="Remove" aria-label="Remove ' + esc(it.name) + '" onclick="delItem(' + ids + ')">✕</button></div>' +
+    (it.fromLib ? (it.details ? '<div class="dt" onclick="this.classList.toggle(\'open\')" title="Tap to show more">' + esc(it.details) + '</div>' : '') :
+      '<textarea rows="2" placeholder="Details" oninput="setI(' + ids + ',\'details\',this.value)">' + esc(it.details) + '</textarea>') +
     itemPicHtml(it, ids) +
+    '<button type="button" class="add-extra" onclick="showExtra(this)">＋ Coach &amp; notes</button>' +
     '<div class="row2"><input placeholder="Coach" list="coachList" value="' + esc(it.coach) + '" oninput="setI(' + ids + ',\'coach\',this.value)">' +
     '<input placeholder="Notes for today" value="' + esc(it.notes) + '" oninput="setI(' + ids + ',\'notes\',this.value)"></div></div>';
 }
+function showExtra(btn) { var it = btn.closest('.item'); it.classList.add('has-extra'); var i = it.querySelector('.row2 input'); if (i) i.focus(); }
 // The picture of a plan item comes from its library drill, so editing the drill's picture updates every plan
 function itemImg(it) { var d = it.drillId && drillById(it.drillId); return d ? imgSrc(d.image) : ''; }
 function itemPicHtml(it, ids) {
   var src = itemImg(it); if (!src) return '';
   return '<div class="it-pic' + (it.showImg ? ' on' : '') + '">' +
     (it.showImg ? '<button class="it-img" title="View larger" onclick="viewDrillImage(\'' + it.drillId + '\')"><img src="' + esc(src) + '" alt="Diagram for ' + esc(it.name) + '"></button>' : '') +
-    '<label class="pic-tg">' + (it.showImg ? '' : '<img src="' + esc(src) + '" alt="">') + '<input type="checkbox"' + (it.showImg ? ' checked' : '') + ' onchange="setItemImg(' + ids + ',this.checked)"> Show diagram on the practice plan</label></div>';
+    '<label class="pic-tg">' + (it.showImg ? '' : '<img src="' + esc(src) + '" alt="">') + '<input type="checkbox"' + (it.showImg ? ' checked' : '') + ' onchange="setItemImg(' + ids + ',this.checked)"> Show diagram on the plan</label></div>';
 }
 function setItemImg(bid, iid, on) { var b = findBlock(bid); var it = b.items.filter(function (i) { return i.id === iid; })[0]; if (!it) return; it.showImg = !!on; Store.setDoc('draft', S.plan).catch(function () {}); renderPlan(); }
 function viewDrillImage(id) {

@@ -80,20 +80,31 @@
   <div class="std" id="standard" style="display:none"></div>
   <main class="practice">
     <section class="panel" id="planPanel">
-      <div class="panel-h">
-        <h2>Practice Plan</h2>
-        <button onclick="newPlan()">New</button>
-        <button onclick="openPlans()">Saved plans</button>
-        <button id="pSave" onclick="savePlan()">💾 Save</button>
-      </div>
-      <div class="meta">
-        <div class="wide"><label for="pTitle">Title</label><input id="pTitle" oninput="setMeta('title',this.value)"></div>
-        <div><label for="pDate">Date</label><input id="pDate" type="date" oninput="setMeta('date',this.value)"></div>
-        <div><label for="pStart">Start time</label><input id="pStart" type="time" oninput="setMeta('start',this.value)"></div>
-        <div class="wide"><label for="pLoc">Location</label><input id="pLoc" placeholder="Field / facility" oninput="setMeta('location',this.value)"></div>
-        <div><label for="pTarget">Length (min)</label><input id="pTarget" type="number" min="10" step="5" oninput="setMeta('target',+this.value)"></div>
-        <div><label for="pCoaches">Coaches</label><input id="pCoaches" placeholder="Names" oninput="setMeta('coaches',this.value)"></div>
-        <div class="full"><label for="pFocus">Focus / notes for the day</label><input id="pFocus" placeholder="e.g. Glove-side ground balls, aggressive secondary leads" oninput="setMeta('focus',this.value)"></div>
+      <div class="plan-top">
+        <div class="pt-row">
+          <input id="pTitle" class="pt-title" aria-label="Practice title" placeholder="Practice title" oninput="setMeta('title',this.value)">
+          <button id="pSave" onclick="savePlan()">Save</button>
+          <button class="primary" id="pdfBtn" onclick="downloadPdf()">PDF</button>
+          <div class="pop-wrap">
+            <button type="button" class="more-btn" aria-label="More" aria-expanded="false" aria-controls="planMenu" onclick="togglePop('planMenu',this)">⋯</button>
+            <div class="pop menu" id="planMenu" hidden>
+              <button type="button" onclick="closePops();newPlan()"><b>New plan</b><small>Start a blank practice</small></button>
+              <button type="button" onclick="closePops();openPlans()"><b>Saved plans</b><small>Open or copy an earlier practice</small></button>
+              <button type="button" onclick="closePops();quickTemplate()"><b>⚡ Auto-fill 1-hr practice</b><small>Start from a template</small></button>
+              <button type="button" onclick="closePops();printPlan()"><b>🖨 Print</b><small>Print the practice plan</small></button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="pt-sum" id="pSum" aria-expanded="false" aria-controls="pDetails" onclick="toggleDetails()"><span id="pSumText"></span><span class="pt-edit">Details <i>▾</i></span></button>
+        <div class="pt-focus" id="pFocusLine" hidden></div>
+        <div class="meta" id="pDetails" hidden>
+          <div><label for="pDate">Date</label><input id="pDate" type="date" oninput="setMeta('date',this.value)"></div>
+          <div><label for="pStart">Start time</label><input id="pStart" type="time" oninput="setMeta('start',this.value)"></div>
+          <div><label for="pTarget">Length (min)</label><input id="pTarget" type="number" min="10" step="5" oninput="setMeta('target',+this.value)"></div>
+          <div class="wide loc"><label for="pLoc">Location</label><input id="pLoc" placeholder="Field / facility" oninput="setMeta('location',this.value)"></div>
+          <div class="wide"><label for="pCoaches">Coaches</label><input id="pCoaches" placeholder="Names" oninput="setMeta('coaches',this.value)"></div>
+          <div class="full"><label for="pFocus">Focus for the day</label><input id="pFocus" placeholder="e.g. Glove-side ground balls, aggressive secondary leads" oninput="setMeta('focus',this.value)"></div>
+        </div>
       </div>
       <datalist id="coachList"></datalist>
       <div class="totals">
@@ -103,14 +114,10 @@
       </div>
       <div class="blocks" id="blocks"></div>
       <div class="plan-actions">
-        <button class="accent" onclick="showView('drills')">+ Add drills</button>
-        <button onclick="addBreak()">+ Water break</button>
-        <button onclick="addCustom()">+ Custom activity</button>
-        <button onclick="addStations()">+ Station rotation</button>
-        <button onclick="quickTemplate()">⚡ Auto-fill 1-hr practice</button>
-        <span class="grow"></span>
-        <button onclick="printPlan()">🖨 Print</button>
-        <button class="primary" id="pdfBtn" onclick="downloadPdf()">⬇ Export PDF</button>
+        <button class="accent" onclick="showView('drills')">＋ Drills</button>
+        <button onclick="addStations()">＋ Stations</button>
+        <button onclick="addBreak()">＋ Water break</button>
+        <button onclick="addCustom()">＋ Activity</button>
       </div>
     </section>
   </main>

@@ -8,7 +8,7 @@ var IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
 function todayIso() { var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function fmtDate(iso, opts) { if (!iso) return ''; var d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString([], opts || { weekday: 'short', month: 'short', day: 'numeric' }); }
 function fmtClock(hhmm) { if (!hhmm) return ''; var p = hhmm.split(':'), h = +p[0], m = +p[1]; return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h >= 12 ? 'PM' : 'AM'); }
-function debounce(fn, ms) { var t; return function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); }; }
+function debounce(fn, ms) { var t, a, s; var d = function () { a = arguments; s = this; clearTimeout(t); t = setTimeout(function () { t = null; fn.apply(s, a); }, ms); }; d.flush = function () { if (t) { clearTimeout(t); t = null; fn.apply(s, a); } }; return d; }
 
 /* ---------- toast, modals, confirm ---------- */
 var _tT;
